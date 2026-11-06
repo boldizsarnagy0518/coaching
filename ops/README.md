@@ -20,6 +20,7 @@ Everything that keeps the app observable and its data safe while running: reques
 | Restore | `restore_db --from FILE --yes`: verifies the backup, refuses while another process holds the database, saves the current content as `pre-restore-*.sqlite3`, copies with the backup API and re-checks integrity | Restoring a single athlete or table |
 | Scheduling | [register-backup-task.ps1](../scripts/register-backup-task.ps1) registers a daily Windows task, optionally copying the newest backup to another folder (`-CopyTo`). Not registered on the development machine: it was tried and then removed at the user's request (the console window that opens on each run was not wanted) | Backups run only when started manually; the task opens a visible console window while it runs |
 | Concurrency check | [concurrency_check.py](concurrency_check.py): several processes write to one throwaway SQLite file at once, half through the full web stack, half through the MCP tool wrapper, then data invariants are checked | Not run in CI (multi-process, a few seconds) |
+| Phone access (LAN) | [run-demo-lan.ps1](../scripts/run-demo-lan.ps1) starts the demo database bound to the computer's private Wi-Fi address and prints the URL for a phone on the same network; `COACHING_LAN_HOSTS` allows only private IP addresses, only in debug mode | Refuses on networks with public addresses (campus/office Wi-Fi); use home Wi-Fi or the phone's hotspot |
 | Demo login | `create_demo_coach` (debug only) creates an account with a generated password stored in `.local/demo-credentials.txt`, never printed and never reset | — |
 | Error pages | Hungarian 404 and 500 pages; log conflicts (409) render a page with a link back instead of plain text | Custom 403/CSRF page |
 | MCP robustness | Each tool call gets a correlation id (`mcp-…`), fresh DB connection handling, timing, and error isolation: unexpected errors return a generic message with a reference, the traceback goes to the log | Rate limiting per client |
@@ -69,6 +70,7 @@ After a restore, start the server and open `/healthz`. `COACHING_DB_PATH` points
 | Integrity check on every backup | A backup that cannot be read is worse than none | A failed copy is renamed to `.corrupt` and the command exits with an error |
 | Restore through the backup API with an exclusive-lock probe and a safety copy | A running server must not be overwritten mid-write; a wrong restore must be undoable | The servers have to be stopped; the safety copy needs disk space |
 | `--yes` required for restore | Replacing data must be a deliberate step | Scripts must pass the flag explicitly |
+| LAN access only for private IPs, bound to that one address | A phone test must not expose the development server to the internet; on this machine's current Wi-Fi the address is public, so the script refuses | Testing on a phone needs home Wi-Fi or a hotspot |
 | ASCII-only management command output | A cp1252 Windows console crashed on "ő" and rolled back `seed_demo` (found while preparing the browser check) | Command messages are English; the UI stays Hungarian |
 | `closing()` around ad-hoc SQLite connections | sqlite3's context manager does not close the file; on Windows the open handle blocked deleting old backups (found by a test) | All direct SQLite access must close explicitly |
 | Generic MCP error messages with a reference | The AI client must not see internal details or stack traces | Use the reference to find the traceback in the log |
@@ -76,7 +78,7 @@ After a restore, start the server and open `/healthz`. `COACHING_DB_PATH` points
 
 ## Verification
 
-`uv run python manage.py test ops`: 16 tests for the health check, request ID reuse and replacement, request and event logs (including that query strings, HEAD probes and memory content are not logged at info level), MCP error isolation and refusal outcomes, 404 and 409 pages, verified backups, retention, the command, `--verify` on a broken file, the transaction guard, restore with safety copy, restore refusals (broken, missing, same file, busy database) and the `--yes` requirement. Last local result: all passed (82/82 in the full suite, 95% branch coverage).
+`uv run python manage.py test ops`: 16 tests for the health check, request ID reuse and replacement, request and event logs (including that query strings, HEAD probes and memory content are not logged at info level), MCP error isolation and refusal outcomes, 404 and 409 pages, verified backups, retention, the command, `--verify` on a broken file, the transaction guard, restore with safety copy, restore refusals (broken, missing, same file, busy database) and the `--yes` requirement. Last local result: all passed (85/85 in the full suite, 95% branch coverage).
 
 Manual checks on the local database: `PRAGMA journal_mode` returns `wal`, `busy_timeout` is 20000 ms, and `backup_db` wrote and verified a backup.
 

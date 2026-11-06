@@ -14,6 +14,7 @@ Assembles the Django project: database, sessions, login, URL routing, templates 
 - [urls.py](urls.py) wires together login, the admin site and the app modules.
 - Local development mode by default, accepting localhost host names only. The secret key comes from an environment variable or from a local, Git-ignored file.
 - [observability.py](observability.py): request ID middleware (first in the middleware list), request timing log, `log_event` for domain events, `/healthz`.
+- Allowed hosts: localhost only by default; [hosts.py](hosts.py) adds private LAN IPs from `COACHING_LAN_HOSTS` in debug mode, for phone testing ([tests](tests.py)).
 - SQLite options: WAL journal, 20 s busy timeout, `IMMEDIATE` transactions. `COACHING_DB_PATH` overrides the database file.
 - Logging: stderr, plus a rotating file in `.local/logs/` in local debug mode (`COACHING_LOG_FILE`, `DJANGO_LOG_LEVEL`). Basic security headers are set. Details: [operations](../ops/README.md).
 

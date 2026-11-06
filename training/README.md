@@ -61,7 +61,7 @@ Run `uv run python manage.py test training` from the project root. The module's 
 - [test_transfers.py](test_transfers.py), 12 tests: CSV export and preview, URL and redirect restrictions, access control, and that the preview page shows no error on first load.
 - [test_plan_changes.py](test_plan_changes.py), 21 tests: dashboard and athlete-page counts that treat a batch as one item, remaining-sets moves (result, rules, staleness, session-page button), batches (one version, all-or-nothing staleness, rules, reject, view and plan listing, AI tool), the change form's link back to the session, move and skip with versioning, stale proposals, logged sessions, input rules, same-day conflict in the preview, the full view flow, access isolation and the AI proposal tool.
 
-Last local result: 49/49 passed (82/82 in the full suite including the [memory](../memory/README.md) and [operations](../ops/README.md) modules).
+Last local result: 49/49 passed (85/85 in the full suite including the [memory](../memory/README.md) and [operations](../ops/README.md) modules).
 
 ## Next step
 

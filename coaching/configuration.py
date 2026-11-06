@@ -22,7 +22,9 @@ if not SECRET_KEY:
         pass
     SECRET_KEY = secret_path.read_text(encoding="utf-8").strip()
 
-ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
+from .hosts import allowed_hosts  # noqa: E402 - needs DEBUG from above
+
+ALLOWED_HOSTS = allowed_hosts(os.environ.get("COACHING_LAN_HOSTS"), DEBUG)
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
