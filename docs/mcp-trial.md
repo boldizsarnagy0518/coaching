@@ -21,7 +21,10 @@ The demo coach's password is in `.local/demo-credentials.txt` (only needed for t
 
 ## 2. Connect Claude Desktop
 
-Claude Desktop → Settings → Developer → Edit config, then add the server under `mcpServers` in `claude_desktop_config.json`, keeping the existing keys (adjust the paths). Newer Microsoft Store versions of Claude Desktop keep this file in `%LOCALAPPDATA%\Claude-Data\claude_<id>\` (the app's `logs\main.log` names this folder); the older `%APPDATA%\Claude\` location is no longer read there. If `uv` is not found, use its full path as `command` (`(Get-Command uv).Source`):
+**Easiest:** quit Claude Desktop completely (tray icon, right click, Quit), then run
+`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-mcp-config.ps1` and start Claude again. The app rewrites its config while it runs, so an entry added while it is open is lost; the script refuses to run until Claude is closed, keeps all other settings and leaves a `.bak` copy.
+
+Manual alternative: Claude Desktop → Settings → Developer → Edit config, then add the server under `mcpServers` in `claude_desktop_config.json`, keeping the existing keys (adjust the paths). Newer Microsoft Store versions of Claude Desktop keep this file in `%LOCALAPPDATA%\Claude-Data\claude_<id>\` (the app's `logs\main.log` names this folder); the older `%APPDATA%\Claude\` location is no longer read there. If `uv` is not found, use its full path as `command` (`(Get-Command uv).Source`):
 
 ```json
 {
@@ -40,7 +43,7 @@ Claude Desktop → Settings → Developer → Edit config, then add the server u
 
 Quit Claude Desktop completely (also from the system tray) and start it again. The tools should appear under the coaching-memory server.
 
-**Status (6 November 2026):** on the development machine the entry is in `%LOCALAPPDATA%\Claude-Data\claude_<id>\claude_desktop_config.json` (the first attempt used the old `%APPDATA%` location, which this app version ignores; a backup of the original file is next to it). A stdio smoke test that starts the server exactly as configured listed all 7 tools and returned the athlete context. Whether Claude Desktop loads it after a restart, and the conversation scenarios below, are not verified yet. Tool calls are logged as `event=mcp.tool …` lines in `.local/logs/app.log`. In parallel you can run the web UI on the same demo database (the `coaching-demo` entry in `.claude/launch.json`, or `runserver` with the same `COACHING_DB_PATH`) to review proposals.
+**Status (6 November 2026):** the stdio smoke test that starts the server exactly as configured listed all 7 tools. Two attempts to add the entry while Claude Desktop was running failed: the first went to the old `%APPDATA%` location, the second was overwritten by the running app. Hence the install script above. Loading in Claude Desktop and the conversation scenarios are not verified yet.
 
 **Data:** everything the tools return is sent to the AI provider. Keep this trial on synthetic data.
 
