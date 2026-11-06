@@ -14,6 +14,8 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--username", required=True)
+        parser.add_argument("--weeks", type=int, default=0,
+            help="Also create this many future weeks of three sessions (Mon/Wed/Fri), e.g. for the MCP trial.")
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -30,6 +32,16 @@ class Command(BaseCommand):
             ("B nap · felhúzás", today + timedelta(days=3), [("Felhúzás", 3, 110), ("Felhúzás", 3, 110),
                 ("Evezés", 8, 50)]),
         ]
+        if not 0 <= options["weeks"] <= 8:
+            raise CommandError("--weeks must be between 0 and 8.")
+        next_monday = today + timedelta(days=7 - today.weekday())
+        pattern = [("A nap · guggolás", 0, [("Guggolás", 5, 100), ("Guggolás", 5, 100), ("Szünetes fekvenyomás", 6, 62.5)]),
+            ("B nap · felhúzás", 2, [("Felhúzás", 3, 120), ("Felhúzás", 3, 120), ("Evezés", 8, 50)]),
+            ("C nap · fekvenyomás", 4, [("Érintéses fekvenyomás", 5, 70), ("Érintéses fekvenyomás", 5, 70),
+                ("Guggolás", 3, 110)])]
+        for week in range(options["weeks"]):
+            for title, offset, sets in pattern:
+                sessions.append((f"{week + 1}. hét · {title}", next_monday + timedelta(days=7 * week + offset), sets))
         for title, scheduled, sets in sessions:
             session, created = TrainingSession.objects.get_or_create(plan=plan, title=title,
                 defaults={"scheduled_date": scheduled})

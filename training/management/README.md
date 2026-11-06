@@ -12,6 +12,7 @@ For an existing user, it creates one synthetic athlete, one plan, two sessions (
 
 ```powershell
 uv run python manage.py seed_demo --username YOUR_USERNAME
+uv run python manage.py seed_demo --username YOUR_USERNAME --weeks 2   # plus two future weeks, Mon/Wed/Fri
 ```
 
 Run the command from the project root. The session dates are relative to the current date of the machine running it.
@@ -29,7 +30,7 @@ Run the command from the project root. The session dates are relative to the cur
 
 ## Verification
 
-The `test_seed_demo_is_repeatable_and_scoped_to_user` test runs the command repeatedly and checks that it creates data scoped to the given coach. Full suite: `uv run python manage.py test training`.
+The `test_seed_demo_is_repeatable_and_scoped_to_user` test runs the command repeatedly and checks that it creates data scoped to the given coach; `test_seed_demo_future_weeks` checks the `--weeks` option and its limit (0–8). Full suite: `uv run python manage.py test training`.
 
 ## Next step
 

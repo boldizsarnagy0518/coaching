@@ -12,14 +12,16 @@ From the project root:
 $env:COACHING_DB_PATH = ".local/demo.sqlite3"
 uv run python manage.py migrate
 uv run python manage.py create_demo_coach          # skip if demo-coach already exists
-uv run python manage.py seed_demo --username demo-coach
+uv run python manage.py seed_demo --username demo-coach --weeks 2
 ```
+
+`--weeks 2` adds two future weeks of Monday/Wednesday/Friday sessions, which scenarios 6–8 need. Demo dates are relative to the day of seeding; for a later trial, delete `.local/demo.sqlite3` and run the commands again.
 
 The demo coach's password is in `.local/demo-credentials.txt` (only needed for the web UI).
 
 ## 2. Connect Claude Desktop
 
-Claude Desktop → Settings → Developer → Edit config, then add the server to `claude_desktop_config.json` (adjust the two paths):
+Claude Desktop → Settings → Developer → Edit config, then add the server to `claude_desktop_config.json` (adjust the paths). The Microsoft Store version keeps this file in `%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude\`; if `uv` is not found, use its full path as `command` (`(Get-Command uv).Source`):
 
 ```json
 {
@@ -36,7 +38,9 @@ Claude Desktop → Settings → Developer → Edit config, then add the server t
 }
 ```
 
-Restart Claude Desktop. The tools should appear under the coaching-memory server. Tool calls are logged as `event=mcp.tool …` lines in `.local/logs/app.log`. In parallel you can run the web UI on the same demo database (the `coaching-demo` entry in `.claude/launch.json`, or `runserver` with the same `COACHING_DB_PATH`) to review proposals.
+Quit Claude Desktop completely (also from the system tray) and start it again. The tools should appear under the coaching-memory server.
+
+**Status (6 November 2026):** on the development machine the entry is configured (full `uv` path, demo database with two future weeks) and a stdio smoke test that starts the server exactly as configured listed all 7 tools and returned the athlete context. The conversation scenarios below have not been run yet. Tool calls are logged as `event=mcp.tool …` lines in `.local/logs/app.log`. In parallel you can run the web UI on the same demo database (the `coaching-demo` entry in `.claude/launch.json`, or `runserver` with the same `COACHING_DB_PATH`) to review proposals.
 
 **Data:** everything the tools return is sent to the AI provider. Keep this trial on synthetic data.
 

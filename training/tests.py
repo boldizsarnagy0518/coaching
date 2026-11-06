@@ -153,6 +153,15 @@ class JournalTests(TestCase):
         self.assertEqual(athlete.memories.count(), 2)
         self.assertFalse(Athlete.objects.filter(coach=self.other).exists())
 
+    def test_seed_demo_future_weeks(self):
+        call_command("seed_demo", username=self.coach.username, weeks=2, stdout=StringIO())
+        future = TrainingSession.objects.filter(plan__athlete__coach=self.coach, scheduled_date__gt=date.today())
+        self.assertGreaterEqual(future.count(), 6)
+        self.assertTrue(all(session.scheduled_date.weekday() in (0, 2, 4) for session in future
+            if "hét" in session.title))
+        with self.assertRaises(CommandError):
+            call_command("seed_demo", username=self.coach.username, weeks=9, stdout=StringIO())
+
     def test_create_demo_coach_writes_credentials_not_stdout(self):
         from ops.management.commands import create_demo_coach
 
