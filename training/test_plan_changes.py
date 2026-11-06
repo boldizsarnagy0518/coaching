@@ -275,3 +275,16 @@ class PartialAndBatchTests(TestCase):
         self.assertContains(response, "2 tétel vár rád")
         self.assertContains(self.client.get(reverse("athlete", args=[self.athlete.pk])), "1 módosítás vár")
 
+    def test_lists_stay_sorted_after_changes(self):
+        # Annotated (GROUP BY) querysets ignore Meta.ordering; the views must order explicitly.
+        plan_changes.approve(self.coach, plan_changes.propose(self.coach, self.days[2], "move", TODAY))
+        Athlete.objects.create(coach=self.coach, name="Aladár")
+        TrainingPlan.objects.create(athlete=self.athlete, title="Újabb blokk")
+        plan_page = self.client.get(reverse("plan", args=[self.plan.pk]))
+        self.assertEqual([s.pk for s in plan_page.context["sessions"]],
+            [self.days[2].pk, self.days[0].pk, self.days[1].pk])
+        names = [a.name for a in self.client.get(reverse("dashboard")).context["athletes"]]
+        self.assertEqual(names, sorted(names))
+        titles = [p.title for p in self.client.get(reverse("athlete", args=[self.athlete.pk])).context["plans"]]
+        self.assertEqual(titles, ["Újabb blokk", "Blokk"])
+

@@ -16,7 +16,7 @@ Updated: 17 October 2026. A local coach training-log prototype with a curated at
 | Styling | "Training logbook" look: paper and ink, one signal colour, light/dark, phone-first | [static](static/README.md) |
 | Athlete memory and MCP server | Coach entries, reviewed AI proposals, local stdio MCP server | [memory](memory/README.md) |
 | Operations | Request IDs and logs, domain events, `/healthz`, SQLite WAL, verified backup and restore, backup scheduling script, demo login | [ops](ops/README.md) |
-| Automated checks | 85 local tests pass, 95% branch coverage, lint; CI defined | [workflows](.github/workflows/README.md) |
+| Automated checks | 87 local tests pass, 95% branch coverage, lint; CI defined | [workflows](.github/workflows/README.md) |
 | Planning and validation | Documented; market gate still open | [docs](docs/README.md) |
 | CSV and Google Sheets | CSV export, file and published-link preview | [Data transfer](docs/data-transfer/README.md) |
 

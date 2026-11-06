@@ -83,7 +83,7 @@ def conflict(request, message, session_id=None):
 
 @login_required
 def dashboard(request):
-    athletes = list(_with_counts(Athlete.objects.filter(coach=request.user)))
+    athletes = list(_with_counts(Athlete.objects.filter(coach=request.user)).order_by("name", "pk"))
     for athlete in athletes:
         # A batch reschedule is one decision for the coach, so it counts once.
         athlete.pending_change_count = athlete.pending_single_count + athlete.pending_batch_count
@@ -126,7 +126,7 @@ def athlete_detail(request, pk):
     pending = Q(changes__status=ChangeStatus.PROPOSED)
     plans = list(athlete.plans.annotate(session_count=Count("sessions", distinct=True),
         pending_singles=Count("changes", filter=pending & Q(changes__batch__isnull=True), distinct=True),
-        pending_batches=Count("changes__batch", filter=pending, distinct=True)))
+        pending_batches=Count("changes__batch", filter=pending, distinct=True)).order_by("-created_at", "-pk"))
     for plan in plans:
         plan.pending_count = plan.pending_singles + plan.pending_batches
     return render(request, "training/athlete.html", {"athlete": athlete, "plans": plans})
@@ -148,8 +148,9 @@ def plan_detail(request, pk):
         if change.status == ChangeStatus.PROPOSED and (change.batch is None or change.batch not in seen_batches):
             seen_batches.add(change.batch)
             pending.append(change)
+    # Explicit order_by: Django ignores Meta.ordering in GROUP BY (annotated) queries.
     sessions = plan.sessions.annotate(total=Count("sets", distinct=True),
-        logged=Count("sets", filter=Q(sets__performance__isnull=False), distinct=True))
+        logged=Count("sets", filter=Q(sets__performance__isnull=False), distinct=True)).order_by("scheduled_date", "pk")
     return render(request, "training/plan.html", {"plan": plan, "pending": pending, "sessions": sessions,
         "history": [c for c in changes if c.status != ChangeStatus.PROPOSED]})
 
