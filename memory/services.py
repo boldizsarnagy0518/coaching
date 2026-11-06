@@ -4,6 +4,7 @@ Selection rules keep the memory small and useful:
 - every entry needs a known category and a short, specific statement;
 - AI-initiated entries are only proposals and need a reason and coach approval;
 - near-duplicates of an existing open entry are rejected;
+- a new AI proposal is rejected when an open entry already covers the same category and exercise;
 - the number of pending proposals per athlete is capped.
 """
 import re
@@ -62,6 +63,19 @@ def find_duplicate(athlete, category, content, exclude_pk=None):
     return None
 
 
+def find_same_topic(athlete, category, exercise):
+    """Return an open entry with the same category and exercise.
+
+    A rephrased report of the same problem passes the text similarity check, so a new AI proposal
+    on a topic that already has an open entry is refused; the coach can edit the existing entry.
+    """
+    exercise = exercise.strip()
+    if not exercise:
+        return None
+    return athlete.memories.filter(category=category, exercise__iexact=exercise,
+        status__in=OPEN_STATUSES).order_by("pk").first()
+
+
 def _validate(athlete, data, source, exclude_pk=None):
     if data.category not in MemoryCategory.values:
         raise MemoryRuleError("Ismeretlen kategória. Válassz a megadott kategóriák közül.")
@@ -78,6 +92,8 @@ def _validate(athlete, data, source, exclude_pk=None):
         if exclude_pk is None and pending >= MAX_PENDING_PROPOSALS:
             raise MemoryRuleError("Túl sok jóváhagyásra váró javaslat; előbb az edző nézze át őket.")
     duplicate = find_duplicate(athlete, data.category, content, exclude_pk)
+    if duplicate is None and source == MemorySource.AI_PROPOSAL and exclude_pk is None:
+        duplicate = find_same_topic(athlete, data.category, data.exercise)
     if duplicate:
         raise DuplicateMemoryError(duplicate)
     return content, reason[:MAX_CONTENT_LENGTH]

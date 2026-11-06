@@ -49,6 +49,29 @@ class MemoryRuleTests(TestCase):
         services.create_memory(self.coach, self.athlete, entry(category="technique"), MemorySource.COACH)
         self.assertEqual(AthleteMemory.objects.count(), 2)
 
+    def test_rephrased_ai_proposal_on_same_exercise_is_a_duplicate(self):
+        reason = "Visszatérő vállpanasz fekvenyomásnál"
+        first = services.create_memory(self.coach, self.athlete,
+            entry("Harmadik hete húzódik a bal válla a fekvenyomás alján", exercise="Fekvenyomás", reason=reason),
+            MemorySource.AI_PROPOSAL)
+        rephrased = entry("Már három hete húzódik a bal válla, amikor leengedi a rudat a mellére",
+            exercise=" fekvenyomás ", reason=reason)
+        with self.assertRaises(services.DuplicateMemoryError) as caught:
+            services.create_memory(self.coach, self.athlete, rephrased, MemorySource.AI_PROPOSAL)
+        self.assertEqual(caught.exception.existing, first)
+        # Coach entries, other exercises and other categories are not limited by the topic rule.
+        services.create_memory(self.coach, self.athlete, rephrased, MemorySource.COACH)
+        services.create_memory(self.coach, self.athlete,
+            entry("Bal könyöke fáj szűk fogású nyomásnál", exercise="Szűk fekvenyomás", reason=reason),
+            MemorySource.AI_PROPOSAL)
+        services.create_memory(self.coach, self.athlete,
+            entry("Fekvenyomásnál a könyök túl korán nyílik", category="technique", exercise="Fekvenyomás",
+                reason=reason), MemorySource.AI_PROPOSAL)
+        # A resolved entry no longer blocks a new proposal on the same topic.
+        AthleteMemory.objects.filter(exercise__iexact="fekvenyomás", category=PAIN).update(
+            status=MemoryStatus.RESOLVED)
+        services.create_memory(self.coach, self.athlete, rephrased, MemorySource.AI_PROPOSAL)
+
     def test_ai_proposal_needs_reason_and_review(self):
         with self.assertRaises(services.MemoryRuleError):
             services.create_memory(self.coach, self.athlete, entry(reason="fontos"), MemorySource.AI_PROPOSAL)
@@ -144,7 +167,10 @@ class McpToolTests(TestCase):
         self.assertEqual(mcp_tools.list_athletes(self.coach), [{"id": self.athlete.pk, "name": "Szintetikus"}])
         context = mcp_tools.get_athlete_context(self.coach, self.athlete.pk)
         self.assertEqual(context["active_memories"][0]["content"], "Jobb térd fáj mély guggolásnál")
-        self.assertEqual(context["recent_sessions"][0]["sets"][0]["actual"], "100.00 kg x 4")
+        recent = context["recent_sessions"][0]
+        self.assertEqual(recent["sets"][0]["actual"], "100.00 kg x 4")
+        self.assertEqual(recent["session_id"], TrainingSession.objects.get(plan__athlete=self.athlete).pk)
+        self.assertEqual((recent["status"], recent["plan_version"]), ("planned", 1))
         with self.assertRaises(ValueError):
             mcp_tools.get_athlete_context(self.coach, self.foreign.pk)
 

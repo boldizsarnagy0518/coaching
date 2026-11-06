@@ -1,6 +1,6 @@
 # Athlete memory and MCP server
 
-[Project overview](../README.md) · Updated: 17 October 2026
+[Project overview](../README.md) · Updated: 6 November 2026
 
 ## Responsibility
 
@@ -13,7 +13,7 @@ A curated, per-athlete "second memory" for the coach: durable facts such as pain
 | Data model | `AthleteMemory`: category, content, optional exercise and reason, observation date, status, source, creator, reviewer | Free-form tags, attachments, links to a specific session or plan version |
 | Coach entry (web) | **Emlékek** page from the athlete page; entries are active immediately; active and proposed entries can be edited under the same rules (marked "szerkesztve") | Version history of edits |
 | Coach review | Approve / reject AI proposals; resolve and reactivate active entries | Bulk review, notifications |
-| Selection rules | Fixed categories, 12–300 characters, near-duplicate rejection, reason required for AI proposals, max 10 pending proposals per athlete | Expiry dates, automatic review reminders for old entries |
+| Selection rules | Fixed categories, 12–300 characters, near-duplicate rejection, one open AI proposal per category and exercise, reason required for AI proposals, max 10 pending proposals per athlete | Expiry dates, automatic review reminders for old entries |
 | MCP server | Local stdio server for one coach: list athletes, athlete context, search, propose, save on explicit coach request, propose session changes and batch reschedules | Remote/hosted access, athlete-side AI, in-app chat |
 
 Main files: [models.py](models.py), [services.py](services.py) (write and review rules), [views.py](views.py), [mcp_tools.py](mcp_tools.py) (tool logic), [run_mcp_server.py](management/commands/run_mcp_server.py) (MCP wiring and AI instructions), [tests.py](tests.py). Screen: [athlete_memory.html](../templates/memory/athlete_memory.html).
@@ -44,7 +44,7 @@ The server runs locally over stdio and exposes only the given coach's athletes. 
 }
 ```
 
-Tools: `list_athletes`, `get_athlete_context` (active memories, pending count, last 5 sessions with prescribed vs actual sets, next 10 planned sessions), `search_memories`, `propose_memory`, `save_memory_on_coach_request`, `propose_session_change` (move, skip or move the remaining sets of one session) and `propose_reschedule` (several sessions of one plan as one batch). Both become plan change proposals that the coach approves in the app, see the [training module](../training/README.md). The server's instructions tell the AI what is worth storing and what is not.
+Tools: `list_athletes`, `get_athlete_context` (active memories, pending count, last 5 sessions up to today with `session_id`, status and prescribed vs actual sets, next 10 planned sessions), `search_memories`, `propose_memory`, `save_memory_on_coach_request`, `propose_session_change` (move, skip or move the remaining sets of one session) and `propose_reschedule` (several sessions of one plan as one batch). Both become plan change proposals that the coach approves in the app, see the [training module](../training/README.md). The server's instructions tell the AI what is worth storing and what is not.
 
 **Data protection:** whatever the tools return is sent to the AI provider behind the client. Pain and injury entries can be health data. Use it with real athletes only after informing them and obtaining consent; until then, use synthetic data. See chapter 11 of the [research plan](../eroemelo_ai_kutatas_es_terv.md).
 
@@ -57,6 +57,8 @@ Tools: `list_athletes`, `get_athlete_context` (active memories, pending count, l
 | AI proposals need a reason and approval | The AI must not fill the memory with low-value or wrong items | The coach has to review proposals regularly |
 | Explicit coach requests are active at once | The coach asked for it; extra approval would be friction | The AI could misuse the tool; entries are labelled by source and can be resolved |
 | Near-duplicate check (normalised text, containment, similarity ≥ 0.85) within open entries of the same category | Rephrased repeats should not pile up | Very different wording of the same fact can still get through; this is a heuristic |
+| A new AI proposal is refused when an open entry already has the same category and exercise (case-insensitive); coach entries and explicit coach requests are not limited | In the 6 November trial a rephrased shoulder complaint passed the text check | Without an exercise only the text check applies; a genuinely new problem on the same exercise needs the coach to edit the existing entry or save it directly |
+| Recent sessions carry their `session_id` | `move_rest` targets today's partly logged session, which is not among the upcoming ones | – |
 | Pending proposal cap (10 per athlete) | An over-eager AI cannot flood the review queue | Further proposals are refused until the coach reviews |
 | Editing overwrites the wording, with `edited_by`/`edited_at` | Typos and sharper wording should not need a new entry | The earlier wording is not kept; resolve and re-add when the history matters |
 | Resolve instead of delete | History stays visible ("the knee problem in spring") | A final data-protection deletion process is separate work |
@@ -67,9 +69,9 @@ Tools: `list_athletes`, `get_athlete_context` (active memories, pending count, l
 
 ## Verification
 
-`uv run python manage.py test memory`: 17 tests covering the selection rules, review transitions, editing (rules, self-exclusion from the duplicate check, closed entries, other coaches), coach isolation in views and tools, the athlete-page counter and an end-to-end tool call through the FastMCP server. Last local result: all passed (85/85 in the full suite). MCP error handling is tested in [ops/tests.py](../ops/tests.py).
+`uv run python manage.py test memory`: 18 tests covering the selection rules (including the same-topic rule for AI proposals), review transitions, editing (rules, self-exclusion from the duplicate check, closed entries, other coaches), coach isolation in views and tools, the athlete-page counter and an end-to-end tool call through the FastMCP server. Last local result: all passed (86/86 in the full suite, 95% coverage, 6 November 2026). MCP error handling is tested in [ops/tests.py](../ops/tests.py).
 
-A manual stdio smoke test with the official MCP Python client (initialize, list tools, call `list_athletes`) succeeded against a temporary local account that was removed afterwards. Trying it in Claude Desktop with real conversations has not been done yet.
+A manual stdio smoke test with the official MCP Python client (initialize, list tools, call `list_athletes`) succeeded against a temporary local account that was removed afterwards. On 6 November 2026 the ten trial scenarios were run against the demo database from Claude Code (not Claude Desktop), with the same model writing the coach messages and answering, so the AI-behaviour scores are self-assessed. Server-side findings: a rephrased duplicate proposal was accepted (fixed by the same-topic rule) and today's session id was missing from the context (fixed). Still open: approving one plan change makes every other pending change on that plan stale, and the plan page does not sort sessions by date after a move. The Claude Desktop run with a real coach has not been done yet.
 
 ## Next step
 

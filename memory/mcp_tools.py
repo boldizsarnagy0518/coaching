@@ -103,8 +103,9 @@ def get_athlete_context(coach, athlete_id):
                 "actual": f"{log.weight_kg} kg x {log.reps}" if log else None,
                 "rpe": str(log.rpe) if log and log.rpe is not None else None,
             })
-        recent.append({"date": session.scheduled_date.isoformat(), "plan": session.plan.title,
-            "session": session.title, "sets": sets})
+        recent.append({"session_id": session.pk, "date": session.scheduled_date.isoformat(),
+            "plan": session.plan.title, "plan_version": session.plan.version, "session": session.title,
+            "status": session.status, "sets": sets})
     upcoming = (TrainingSession.objects.filter(plan__athlete=athlete, scheduled_date__gt=date.today(),
         status=SessionStatus.PLANNED).select_related("plan").order_by("scheduled_date", "pk")[:UPCOMING_SESSIONS])
     return {

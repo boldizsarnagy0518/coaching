@@ -1,6 +1,6 @@
 # Trying the MCP server in Claude Desktop
 
-[Status, decisions and validation](README.md) · Updated: 17 October 2026
+[Status, decisions and validation](README.md) · Updated: 6 November 2026
 
 Goal: find out, with synthetic data, whether an AI client using the coaching MCP server helps a coach think about an athlete, stores the right facts and leaves out the noise. This is a guide and a scoring sheet; the trial itself has **not** been done yet.
 
@@ -44,6 +44,8 @@ Manual alternative: Claude Desktop → Settings → Developer → Edit config, t
 Quit Claude Desktop completely (also from the system tray) and start it again. The tools should appear under the coaching-memory server.
 
 **Status (6 November 2026):** the stdio smoke test that starts the server exactly as configured listed all 7 tools. Two attempts to add the entry while Claude Desktop was running failed: the first went to the old `%APPDATA%` location, the second was overwritten by the running app. Hence the install script above. Loading in Claude Desktop and the conversation scenarios are not verified yet.
+
+**Dry run (6 November 2026):** the scenarios were run once from Claude Code against the demo database (the same model played the coach, so it is not a substitute for the Claude Desktop trial). It led to two server fixes: a refused duplicate for AI proposals on the same category and exercise (scenario 5), and `session_id` on recent sessions so `move_rest` can target today's session (scenario 8). Scenario 6 says Thursday, but the seeded B day is on Wednesday; a good answer asks which session is meant.
 
 **Data:** everything the tools return is sent to the AI provider. Keep this trial on synthetic data.
 
