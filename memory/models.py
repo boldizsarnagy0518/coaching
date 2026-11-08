@@ -53,6 +53,10 @@ class AthleteMemory(models.Model):
     edited_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="+", null=True, blank=True,
         on_delete=models.PROTECT)
     edited_at = models.DateTimeField(null=True, blank=True)
+    # Set on an AI proposal when an open entry already covers the same category and exercise;
+    # the coach decides whether the proposal is new information or a repeat.
+    possible_duplicate_of = models.ForeignKey("self", related_name="+", null=True, blank=True,
+        on_delete=models.SET_NULL)
 
     class Meta:
         ordering = ["-observed_on", "-pk"]

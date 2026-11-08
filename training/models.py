@@ -42,6 +42,9 @@ class TrainingSession(models.Model):
     title = models.CharField("Edzés neve", max_length=120)
     scheduled_date = models.DateField("Tervezett dátum")
     status = models.CharField(max_length=10, choices=SessionStatus.choices, default=SessionStatus.PLANNED)
+    # Plan version in which an approved change last touched this session; a proposal for this session
+    # based on an older plan version is stale.
+    changed_in_version = models.PositiveIntegerField(default=1)
 
     class Meta:
         ordering = ["scheduled_date", "pk"]

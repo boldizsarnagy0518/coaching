@@ -37,7 +37,7 @@ Sources used for the direction: [925 Studios on AI design tells](https://www.925
 
 ## Verification
 
-Checked in the browser on the demo database at 375 px (light and dark) and 1280 px: dashboard, plan, session table, memory page, change preview. The session table fits 375 px without horizontal scrolling (measured `scrollWidth` = `clientWidth`). No console errors. The template tests still pass (87/87 in the full suite).
+Checked in the browser on the demo database at 375 px (light and dark) and 1280 px: dashboard, plan, session table, memory page, change preview. The session table fits 375 px without horizontal scrolling (measured `scrollWidth` = `clientWidth`). No console errors. The template tests still pass (90/90 in the full suite).
 
 ## Next step
 

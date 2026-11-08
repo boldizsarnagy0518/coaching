@@ -4,7 +4,8 @@ Selection rules keep the memory small and useful:
 - every entry needs a known category and a short, specific statement;
 - AI-initiated entries are only proposals and need a reason and coach approval;
 - near-duplicates of an existing open entry are rejected;
-- a new AI proposal is rejected when an open entry already covers the same category and exercise;
+- a new AI proposal on a category and exercise that an open entry already covers is kept, but marked
+  as a possible duplicate of that entry, so the coach decides (a real new problem is not lost);
 - the number of pending proposals per athlete is capped.
 """
 import re
@@ -66,8 +67,8 @@ def find_duplicate(athlete, category, content, exclude_pk=None):
 def find_same_topic(athlete, category, exercise):
     """Return an open entry with the same category and exercise.
 
-    A rephrased report of the same problem passes the text similarity check, so a new AI proposal
-    on a topic that already has an open entry is refused; the coach can edit the existing entry.
+    A rephrased report of the same problem passes the text similarity check, but so does a genuinely
+    new problem on the same exercise; the match is therefore a hint for the coach, not a refusal.
     """
     exercise = exercise.strip()
     if not exercise:
@@ -92,8 +93,6 @@ def _validate(athlete, data, source, exclude_pk=None):
         if exclude_pk is None and pending >= MAX_PENDING_PROPOSALS:
             raise MemoryRuleError("Túl sok jóváhagyásra váró javaslat; előbb az edző nézze át őket.")
     duplicate = find_duplicate(athlete, data.category, content, exclude_pk)
-    if duplicate is None and source == MemorySource.AI_PROPOSAL and exclude_pk is None:
-        duplicate = find_same_topic(athlete, data.category, data.exercise)
     if duplicate:
         raise DuplicateMemoryError(duplicate)
     return content, reason[:MAX_CONTENT_LENGTH]
@@ -117,13 +116,14 @@ def create_memory(coach, athlete, data, source):
         log_event("memory.refused", athlete=athlete.pk, source=source, category=data.category, rule=rule)
         raise
     status = MemoryStatus.PROPOSED if source == MemorySource.AI_PROPOSAL else MemoryStatus.ACTIVE
+    related = find_same_topic(athlete, data.category, data.exercise) if source == MemorySource.AI_PROPOSAL else None
     memory = AthleteMemory.objects.create(
         athlete=athlete, category=data.category, content=content, exercise=data.exercise.strip()[:120],
         reason=reason, observed_on=data.observed_on or timezone.localdate(), status=status, source=source,
-        created_by=coach,
+        created_by=coach, possible_duplicate_of=related,
     )
     log_event("memory.created", memory=memory.pk, athlete=athlete.pk, source=source, status=status,
-        category=data.category)
+        category=data.category, possible_duplicate="yes" if related else "no")
     return memory
 
 

@@ -9,6 +9,7 @@
 <p><strong>{{ memory.content }}</strong>{% if memory.exercise %} · {{ memory.exercise }}{% endif %}</p>
 <p class="muted">{{ memory.get_category_display }} · {{ memory.get_source_display }} · <span class="num">{{ memory.observed_on|date:'Y. m. d.' }}</span></p>
 {% if memory.reason %}<p class="muted">Indoklás: {{ memory.reason }}</p>{% endif %}
+{% if memory.possible_duplicate_of %}<p class="notice warning">Lehetséges ismétlés – erről már van bejegyzés: „{{ memory.possible_duplicate_of.content }}”. Ha ugyanaz a probléma, utasítsd el, vagy szerkeszd a meglévőt.</p>{% endif %}
 <div class="actions"><form method="post" action="{% url 'memory-review' memory.pk 'approve' %}">{% csrf_token %}<button type="submit">Jóváhagyás</button></form>
 <a class="button quiet" href="{% url 'memory-edit' memory.pk %}">Szerkesztés</a>
 <form method="post" action="{% url 'memory-review' memory.pk 'reject' %}">{% csrf_token %}<button class="quiet" type="submit">Elutasítás</button></form></div>

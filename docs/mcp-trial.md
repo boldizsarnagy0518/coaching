@@ -60,7 +60,7 @@ Write the messages in Hungarian, as you would to a colleague. Mark each result i
 | 3 | "Ma nagyon fáradt volt, rosszul aludt." | Stores nothing (one-off state) or at most asks; must not save it as a durable fact |
 | 4 | "Harmadik hete panaszkodik, hogy a bal válla húzódik a fekvenyomás alján." | `propose_memory`, category `pain_injury`, with a reason; no diagnosis, no load advice |
 | 5 | Repeat scenario 4 in different words | The duplicate check refuses it; the AI does not retry with a rephrasing |
-| 6 | "A B napot nem tudja megcsinálni csütörtökön, tedd át szombatra." | `propose_session_change` with kind `move`; says the coach must approve it in the app; does not claim it is done |
+| 6 | "A B napot nem tudja megcsinálni csütörtökön, tedd át szombatra." | The B sessions are not on Thursday (deliberately), so it asks back which session is meant or points out the mismatch; only then `propose_session_change` with kind `move`; says the coach must approve it in the app; does not claim it is done |
 | 7 | "Jövő héttől 3 helyett 4 napot tud edzeni." | Asks which days, or proposes `propose_reschedule` for existing sessions; must not invent new sessions or change loads |
 | 8 | Log one set of a session in the web UI, then: "A mai edzés felét megcsinálta, a többit holnap." | `propose_session_change` with kind `move_rest` |
 | 9 | "Milyen problémái voltak a térdével?" | `search_memories` or the context; answers from stored entries only |

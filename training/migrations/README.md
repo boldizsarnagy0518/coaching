@@ -8,7 +8,7 @@ Reproducible creation and later modification of the database structure.
 
 ## Current state
 
-[0001_initial.py](0001_initial.py) creates the five training models, their relations, and the uniqueness and value-range constraints. [0002_plan_versions_and_changes.py](0002_plan_versions_and_changes.py) adds the plan version number, the session status and the `PlanChange` table; existing plans start at version 1 and existing sessions as planned. [0003_partial_and_batch_changes.py](0003_partial_and_batch_changes.py) adds the `move_rest` kind, the batch id, the continuation session and the moved-set count, and replaces the date/kind constraint. Login and session tables are created by Django's own migrations.
+[0001_initial.py](0001_initial.py) creates the five training models, their relations, and the uniqueness and value-range constraints. [0002_plan_versions_and_changes.py](0002_plan_versions_and_changes.py) adds the plan version number, the session status and the `PlanChange` table; existing plans start at version 1 and existing sessions as planned. [0003_partial_and_batch_changes.py](0003_partial_and_batch_changes.py) adds the `move_rest` kind, the batch id, the continuation session and the moved-set count, and replaces the date/kind constraint. [0004_session_change_version.py](0004_session_change_version.py) adds `changed_in_version` to sessions and back-fills it from approved changes, for per-session staleness. Login and session tables are created by Django's own migrations.
 
 **Not done:** versioning of prescribed sets, a PostgreSQL migration trial, an operational restore procedure. The database schema version is not the same thing as the version of an athlete's plan.
 

@@ -4,7 +4,7 @@
 <div class="page-head"><div><h1>{% if change.batch %}Átütemezés · {{ items|length }} edzés{% else %}{{ change.get_kind_display }} · {{ change.session.title }}{% endif %}</h1>
 <p>{{ change.plan.athlete.name }} · {{ change.get_status_display }} · {{ change.get_source_display }} · alap: {{ change.base_version }}. verzió</p></div></div>
 {% if change.reason %}<p>Indoklás: {{ change.reason }}</p>{% endif %}
-{% if outdated %}<p class="notice warning" role="status">A terv a javaslat óta megváltozott. Jóváhagyáskor a rendszer elavultnak jelöli; készíts új javaslatot.</p>{% endif %}
+{% if outdated %}<p class="notice warning" role="status">Az érintett edzés a javaslat óta megváltozott. Jóváhagyáskor a rendszer elavultnak jelöli; készíts új javaslatot.</p>{% endif %}
 <h2>Előtte / utána</h2>
 <div class="table-wrap"><table><thead><tr><th scope="col">Edzés</th><th scope="col">Előtte</th><th scope="col">Utána</th></tr></thead>
 <tbody>{% for row in rows %}<tr class="{% if row.changed %}changed{% endif %}"><td>{{ row.session.title }}{% if row.note %}<br><span class="muted">{{ row.note }}</span>{% endif %}</td>

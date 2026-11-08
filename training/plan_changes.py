@@ -6,8 +6,8 @@ Rules:
   continuation session; the logged sets stay where they are;
 - several moves can be proposed together as one batch (e.g. a new weekly schedule); a batch is
   approved or rejected as a whole and produces a single new plan version;
-- a proposal records the plan version it was based on; approving it after the plan changed
-  marks it stale instead of applying it;
+- a proposal records the plan version it was based on; it goes stale only if one of its own
+  sessions was changed by another approved change since then (other sessions may change freely);
 - applying a change increments the plan version and keeps the before/after values on the record.
 """
 import uuid
@@ -194,6 +194,17 @@ def _close(items, coach, status, **extra):
         item.save()
 
 
+def changed_sessions(items):
+    """Sessions of these change items that another approved change touched after the proposal."""
+    base = items[0].base_version
+    return list(TrainingSession.objects.filter(pk__in=[item.session_id for item in items],
+        changed_in_version__gt=base))
+
+
+def is_outdated(change):
+    return change.status == ChangeStatus.PROPOSED and bool(changed_sessions(group(change)))
+
+
 @transaction.atomic
 def _apply(coach, change):
     # Returns an error message instead of raising, so the stale status is committed.
@@ -202,8 +213,8 @@ def _apply(coach, change):
     _review(coach, change)
     items = group(change)
     error = None
-    if plan.version != change.base_version:
-        error = "A terv a javaslat óta megváltozott; a javaslat elavult, készíts újat."
+    if changed_sessions(items):
+        error = "Az érintett edzés a javaslat óta megváltozott; a javaslat elavult, készíts újat."
     else:
         try:
             for item in items:
@@ -220,15 +231,17 @@ def _apply(coach, change):
     for item in items:
         session = TrainingSession.objects.get(pk=item.session_id)
         extra = {}
+        session.changed_in_version = plan.version
         if item.kind == ChangeKind.MOVE:
             session.scheduled_date = item.new_date
-            session.save(update_fields=["scheduled_date"])
+            session.save(update_fields=["scheduled_date", "changed_in_version"])
         elif item.kind == ChangeKind.SKIP:
             session.status = SessionStatus.SKIPPED
-            session.save(update_fields=["status"])
+            session.save(update_fields=["status", "changed_in_version"])
         else:
+            session.save(update_fields=["changed_in_version"])
             continuation = TrainingSession.objects.create(plan=plan, title=_continuation_title(session),
-                scheduled_date=item.new_date)
+                scheduled_date=item.new_date, changed_in_version=plan.version)
             moved = session.sets.filter(performance__isnull=True).update(session=continuation)
             extra = {"created_session": continuation, "moved_sets": moved}
         _close([item], coach, ChangeStatus.APPROVED, result_version=plan.version, **extra)

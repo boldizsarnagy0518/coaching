@@ -54,15 +54,34 @@ class PlanChangeRuleTests(TestCase):
             with self.subTest(kind=kind), self.assertRaises(plan_changes.PlanChangeError):
                 plan_changes.propose(self.coach, self.monday, kind, new_date)
 
-    def test_stale_proposal_is_not_applied(self):
+    def test_changes_to_other_sessions_do_not_make_a_proposal_stale(self):
         first = plan_changes.propose(self.coach, self.monday, "move", TODAY + timedelta(days=4))
         second = plan_changes.propose(self.coach, self.friday, "skip")
         plan_changes.approve(self.coach, first)
-        with self.assertRaises(plan_changes.PlanChangeError):
-            plan_changes.approve(self.coach, second)
-        second.refresh_from_db()
+        plan_changes.approve(self.coach, second)
+        self.plan.refresh_from_db()
         self.friday.refresh_from_db()
-        self.assertEqual((second.status, self.friday.status), (ChangeStatus.STALE, SessionStatus.PLANNED))
+        self.assertEqual((self.plan.version, self.friday.status), (3, SessionStatus.SKIPPED))
+        self.assertEqual(self.friday.changed_in_version, 3)
+
+    def test_proposal_goes_stale_when_its_own_session_changed(self):
+        # Two pending proposals cannot target one session, so the session is changed through a batch
+        # proposed before the single change and approved after it was created.
+        batch = plan_changes.propose_batch(self.coach, self.plan, [(self.monday, TODAY + timedelta(days=5))])
+        plan_changes.reject(self.coach, batch[0])
+        older = plan_changes.propose(self.coach, self.monday, "skip")
+        newer = plan_changes.propose_batch(self.coach, self.plan, [(self.friday, TODAY + timedelta(days=8))])
+        plan_changes.approve(self.coach, newer[0])
+        plan_changes.approve(self.coach, older)  # friday changed, monday did not: still valid
+        self.monday.refresh_from_db()
+        self.assertEqual(self.monday.status, SessionStatus.SKIPPED)
+        late = plan_changes.propose(self.coach, self.friday, "skip")
+        TrainingSession.objects.filter(pk=self.friday.pk).update(changed_in_version=99)  # touched meanwhile
+        self.assertTrue(plan_changes.is_outdated(late))
+        with self.assertRaises(plan_changes.PlanChangeError):
+            plan_changes.approve(self.coach, late)
+        late.refresh_from_db()
+        self.assertEqual(late.status, ChangeStatus.STALE)
 
     def test_proposal_goes_stale_if_session_gets_logged(self):
         change = plan_changes.propose(self.coach, self.monday, "skip")
@@ -206,6 +225,18 @@ class PartialAndBatchTests(TestCase):
         self.assertEqual(set(PlanChange.objects.values_list("status", "result_version")), {("approved", 2)})
         self.days[2].refresh_from_db()
         self.assertEqual(self.days[2].scheduled_date, TODAY + timedelta(days=6))
+
+    def test_batch_goes_stale_when_one_of_its_sessions_was_changed(self):
+        changes = plan_changes.propose_batch(self.coach, self.plan,
+            [(self.days[1], TODAY + timedelta(days=4)), (self.days[2], TODAY + timedelta(days=6))])
+        other = plan_changes.propose(self.coach, self.days[0], "move", TODAY + timedelta(days=10))
+        plan_changes.approve(self.coach, other)  # a different session: the batch stays valid
+        self.assertFalse(plan_changes.is_outdated(changes[0]))
+        TrainingSession.objects.filter(pk=self.days[2].pk).update(changed_in_version=99)
+        with self.assertRaises(plan_changes.PlanChangeError):
+            plan_changes.approve(self.coach, changes[0])
+        self.assertEqual(set(PlanChange.objects.filter(batch=changes[0].batch).values_list("status", flat=True)),
+            {"stale"})
 
     def test_batch_goes_stale_as_a_whole(self):
         changes = plan_changes.propose_batch(self.coach, self.plan,

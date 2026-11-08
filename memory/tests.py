@@ -49,28 +49,45 @@ class MemoryRuleTests(TestCase):
         services.create_memory(self.coach, self.athlete, entry(category="technique"), MemorySource.COACH)
         self.assertEqual(AthleteMemory.objects.count(), 2)
 
-    def test_rephrased_ai_proposal_on_same_exercise_is_a_duplicate(self):
+    def test_same_exercise_ai_proposal_is_kept_as_possible_duplicate(self):
         reason = "Visszatérő vállpanasz fekvenyomásnál"
         first = services.create_memory(self.coach, self.athlete,
             entry("Harmadik hete húzódik a bal válla a fekvenyomás alján", exercise="Fekvenyomás", reason=reason),
             MemorySource.AI_PROPOSAL)
-        rephrased = entry("Már három hete húzódik a bal válla, amikor leengedi a rudat a mellére",
-            exercise=" fekvenyomás ", reason=reason)
-        with self.assertRaises(services.DuplicateMemoryError) as caught:
-            services.create_memory(self.coach, self.athlete, rephrased, MemorySource.AI_PROPOSAL)
-        self.assertEqual(caught.exception.existing, first)
-        # Coach entries, other exercises and other categories are not limited by the topic rule.
-        services.create_memory(self.coach, self.athlete, rephrased, MemorySource.COACH)
-        services.create_memory(self.coach, self.athlete,
+        rephrased = services.create_memory(self.coach, self.athlete,
+            entry("Már három hete húzódik a bal válla, amikor leengedi a rudat a mellére",
+                exercise=" fekvenyomás ", reason=reason), MemorySource.AI_PROPOSAL)
+        # Not refused: a real new problem on the same exercise must not be lost; the coach decides.
+        self.assertEqual((rephrased.status, rephrased.possible_duplicate_of), (MemoryStatus.PROPOSED, first))
+        # Coach entries, other exercises and other categories get no hint.
+        coach_entry = services.create_memory(self.coach, self.athlete,
+            entry("Bal váll fájdalma csak nehéz fekvenyomásnál jelentkezik", exercise="Fekvenyomás"),
+            MemorySource.COACH)
+        other_exercise = services.create_memory(self.coach, self.athlete,
             entry("Bal könyöke fáj szűk fogású nyomásnál", exercise="Szűk fekvenyomás", reason=reason),
             MemorySource.AI_PROPOSAL)
-        services.create_memory(self.coach, self.athlete,
+        other_category = services.create_memory(self.coach, self.athlete,
             entry("Fekvenyomásnál a könyök túl korán nyílik", category="technique", exercise="Fekvenyomás",
                 reason=reason), MemorySource.AI_PROPOSAL)
-        # A resolved entry no longer blocks a new proposal on the same topic.
+        self.assertEqual([m.possible_duplicate_of for m in (coach_entry, other_exercise, other_category)],
+            [None, None, None])
+        # Resolved entries are not offered as a possible duplicate.
         AthleteMemory.objects.filter(exercise__iexact="fekvenyomás", category=PAIN).update(
             status=MemoryStatus.RESOLVED)
-        services.create_memory(self.coach, self.athlete, rephrased, MemorySource.AI_PROPOSAL)
+        fresh = services.create_memory(self.coach, self.athlete,
+            entry("Jobb vállában szúró érzés a rúd leengedésekor", exercise="Fekvenyomás", reason=reason),
+            MemorySource.AI_PROPOSAL)
+        self.assertIsNone(fresh.possible_duplicate_of)
+
+    def test_possible_duplicate_is_reported_to_ai_and_shown_to_coach(self):
+        services.create_memory(self.coach, self.athlete, entry("Jobb térd fáj mély guggolásnál", exercise="Guggolás"),
+            MemorySource.COACH)
+        result = mcp_tools.propose_memory(self.coach, self.athlete.pk, PAIN, "Guggolás alján szúr a térde kétoldalt",
+            "Visszatérő térdpanasz", exercise="guggolás")
+        self.assertTrue(result["saved"])
+        self.assertEqual(result["possible_duplicate_of"]["content"], "Jobb térd fáj mély guggolásnál")
+        self.client.force_login(self.coach)
+        self.assertContains(self.client.get(reverse("athlete-memory", args=[self.athlete.pk])), "Lehetséges ismétlés")
 
     def test_ai_proposal_needs_reason_and_review(self):
         with self.assertRaises(services.MemoryRuleError):

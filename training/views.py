@@ -264,7 +264,7 @@ def change_detail(request, pk):
     items = plan_changes.group(change)
     return render(request, "training/plan_change.html", {"change": change, "items": items,
         "rows": plan_changes.preview(change),
-        "outdated": change.status == ChangeStatus.PROPOSED and change.plan.version != change.base_version})
+        "outdated": plan_changes.is_outdated(change)})
 
 
 @login_required
