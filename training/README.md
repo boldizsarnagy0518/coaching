@@ -48,6 +48,8 @@ At most one performance record can belong to a prescribed set. Prescribed and ac
 | Only unlogged sessions can be moved or skipped; skipped sessions cannot be logged | Logged work is never rewritten or duplicated | A partial session uses the remaining-sets move instead |
 | Remaining sets move to a new continuation session | Logged sets stay with the day they were done; the rest gets its own date | The continuation is a separate session titled "… (folytatás)" |
 | Batch reschedule: all or nothing, one version | A new weekly pattern must not be half applied | If any session got logged meanwhile, the whole batch goes stale |
+| "Today" is `timezone.localdate()` everywhere (views, MCP tools, demo data, tests) | `date.today()` follows the operating system's zone on Windows, so after a move abroad "upcoming" and "movable" sessions could differ from the app's configured zone around midnight | The app's day is the one in `TIME_ZONE` (currently Europe/Budapest) |
+| A session may appear only once in a batch; a skipped session accepts no new sets | Two moves of one session in a batch would silently apply the last one (possible through the AI tool); sets added to a skipped session could never be logged | The AI tool also rejects a move without a date instead of ignoring it |
 | Pending-proposal cap counts a batch once | A reschedule of many sessions is one decision for the coach | A batch is limited to 20 sessions |
 | AI can only propose (`source=ai`, reason required) | The coach keeps control of the plan | Proposals still have to be reviewed in the app |
 
@@ -55,13 +57,13 @@ The ranges 1–100 target reps, 0–100 actual reps and 1–10 RPE are **input l
 
 ## Verification
 
-Run `uv run python manage.py test training` from the project root. The module's three test files contain 52 tests in total:
+Run `uv run python manage.py test training` from the project root. The module's three test files contain 55 tests in total:
 
 - [tests.py](tests.py), 16 tests: the `--weeks` demo option, the full creation path, blocking another coach's access, resubmission, conflicts, invalid values, optional RPE, partial logging, CSRF, HTML escaping, repeatable demo data with ASCII-only output, and the demo coach command.
 - [test_transfers.py](test_transfers.py), 12 tests: CSV export and preview, URL and redirect restrictions, access control, and that the preview page shows no error on first load.
-- [test_plan_changes.py](test_plan_changes.py), 24 tests: per-session staleness (other sessions changing keeps a proposal valid, its own session changing makes it stale, batches), list ordering after changes (annotated querysets ignore Meta.ordering), dashboard and athlete-page counts that treat a batch as one item, remaining-sets moves (result, rules, staleness, session-page button), batches (one version, all-or-nothing staleness, rules, reject, view and plan listing, AI tool), the change form's link back to the session, move and skip with versioning, stale proposals, logged sessions, input rules, same-day conflict in the preview, the full view flow, access isolation and the AI proposal tool.
+- [test_plan_changes.py](test_plan_changes.py), 27 tests: a session only once per batch, a date for every AI reschedule move, form back links and no new sets on a skipped session, per-session staleness (other sessions changing keeps a proposal valid, its own session changing makes it stale, batches), list ordering after changes (annotated querysets ignore Meta.ordering), dashboard and athlete-page counts that treat a batch as one item, remaining-sets moves (result, rules, staleness, session-page button), batches (one version, all-or-nothing staleness, rules, reject, view and plan listing, AI tool), the change form's link back to the session, move and skip with versioning, stale proposals, logged sessions, input rules, same-day conflict in the preview, the full view flow, access isolation and the AI proposal tool.
 
-Last local result: 52/52 passed (90/90 in the full suite including the [memory](../memory/README.md) and [operations](../ops/README.md) modules).
+Last local result: 55/55 passed (93/93 in the full suite including the [memory](../memory/README.md) and [operations](../ops/README.md) modules).
 
 ## Next step
 

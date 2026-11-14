@@ -1,6 +1,5 @@
 import csv
 import uuid
-from datetime import date
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -9,6 +8,7 @@ from django.db.models import Count, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from coaching.observability import log_event
@@ -104,7 +104,7 @@ def _with_counts(athletes):
     )
 
 
-def save_form(request, form_class, title, relation, destination):
+def save_form(request, form_class, title, relation, destination, back=None):
     form = form_class(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         instance = form.save(commit=False)
@@ -112,7 +112,10 @@ def save_form(request, form_class, title, relation, destination):
             setattr(instance, name, value)
         instance.save()
         return redirect(destination, pk=instance.pk)
-    return render(request, "training/form.html", {"form": form, "title": title})
+    context = {"form": form, "title": title}
+    if back:
+        context["back_url"], context["back_label"] = back
+    return render(request, "training/form.html", context)
 
 
 @login_required
@@ -135,7 +138,8 @@ def athlete_detail(request, pk):
 @login_required
 def plan_create(request, pk):
     athlete = get_object_or_404(Athlete, pk=pk, coach=request.user)
-    return save_form(request, PlanForm, f"Új terv · {athlete.name}", {"athlete": athlete}, "plan")
+    return save_form(request, PlanForm, f"Új terv · {athlete.name}", {"athlete": athlete}, "plan",
+        back=(reverse("athlete", args=[athlete.pk]), athlete.name))
 
 
 @login_required
@@ -157,7 +161,7 @@ def plan_detail(request, pk):
 
 def _movable_sessions(plan):
     """Upcoming planned sessions without any logged set, in date order."""
-    return list(plan.sessions.filter(status=SessionStatus.PLANNED, scheduled_date__gte=date.today())
+    return list(plan.sessions.filter(status=SessionStatus.PLANNED, scheduled_date__gte=timezone.localdate())
         .exclude(sets__performance__isnull=False).distinct().order_by("scheduled_date", "pk"))
 
 
@@ -182,7 +186,8 @@ def plan_reschedule(request, pk):
 @login_required
 def session_create(request, pk):
     plan = get_object_or_404(TrainingPlan, pk=pk, athlete__coach=request.user)
-    return save_form(request, SessionForm, "Új edzés", {"plan": plan}, "session")
+    return save_form(request, SessionForm, f"Új edzés · {plan.title}", {"plan": plan}, "session",
+        back=(reverse("plan", args=[plan.pk]), plan.title))
 
 
 @login_required
@@ -199,13 +204,16 @@ def session_detail(request, pk):
 @login_required
 def set_create(request, pk):
     session = get_object_or_404(TrainingSession, pk=pk, plan__athlete__coach=request.user)
+    if session.status == SessionStatus.SKIPPED:
+        return conflict(request, "Ez az edzés ki van hagyva, ezért nem bővíthető új sorozattal.", session.pk)
     form = PlannedSetForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)
         item.session = session
         item.save()
         return redirect("session", pk=session.pk)
-    return render(request, "training/form.html", {"form": form, "title": "Előírt sorozat hozzáadása"})
+    return render(request, "training/form.html", {"form": form, "title": f"Előírt sorozat · {session.title}",
+        "back_url": reverse("session", args=[session.pk]), "back_label": session.title})
 
 
 @login_required

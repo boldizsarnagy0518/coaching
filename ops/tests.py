@@ -2,7 +2,7 @@ import sqlite3
 import tempfile
 import uuid
 from contextlib import closing
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from io import StringIO
 from pathlib import Path
 
@@ -10,6 +10,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from memory import mcp_tools, services
 from memory.models import MemorySource
@@ -87,7 +88,7 @@ class ErrorPageTests(TestCase):
         cls.coach = get_user_model().objects.create_user(username="coach-a")
         athlete = Athlete.objects.create(coach=cls.coach, name="Szintetikus")
         plan = TrainingPlan.objects.create(athlete=athlete, title="Blokk")
-        session = TrainingSession.objects.create(plan=plan, title="A nap", scheduled_date=date.today())
+        session = TrainingSession.objects.create(plan=plan, title="A nap", scheduled_date=timezone.localdate())
         cls.item = PlannedSet.objects.create(session=session, exercise="Guggolás", reps=5, weight_kg=100)
 
     def setUp(self):

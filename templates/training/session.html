@@ -2,7 +2,7 @@
 {% block content %}
 <a class="back" href="{% url 'plan' session.plan_id %}">← {{ session.plan.title }}</a>
 <div class="page-head"><div><h1>{{ session.title }}</h1><p>{{ session.plan.athlete.name }} · <span class="num">{{ session.scheduled_date|date:'Y. m. d.' }}</span> · <span class="num">{{ completed }} / {{ sets|length }}</span> sorozat naplózva{% if completed and completed < sets|length %} · Részben teljesített{% endif %}</p></div>
-<div class="actions"><a class="button quiet" href="{% url 'set-create' session.pk %}">Előírt sorozat</a></div></div>
+{% if session.status != 'skipped' %}<div class="actions"><a class="button quiet" href="{% url 'set-create' session.pk %}">Előírt sorozat</a></div>{% endif %}</div>
 
 {% if session.status == 'skipped' %}<p class="notice warning">Ez az edzés ki van hagyva, ezért nem naplózható.</p>{% endif %}
 {% if pending_change %}<p class="notice warning"><a href="{% url 'plan-change' pending_change.pk %}">Jóváhagyásra váró módosítás: {{ pending_change.get_kind_display }}</a></p>

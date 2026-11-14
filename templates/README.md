@@ -31,6 +31,7 @@ The HTML screens served by Django. Input validation and data isolation are the b
 |---|---|---|
 | Lists and tables instead of card grids; concrete wording instead of slogans | Coaches scan and compare; generic card grids and slogans read as template/AI output (see [static](../static/README.md)) | Each new screen needs its own specific wording |
 | Server-rendered HTML | The first data path of a side project needs fewer separate technologies | Every action currently needs a server connection |
+| Every form links back to the page it was opened from (athlete, plan or session) | Review found that new-plan, new-session and new-set forms all led back to the athlete list | Views pass `back_url` and `back_label` |
 | Shared layout and form template | New screens stay consistent with less duplicated code | A specialised logging experience is a later refinement |
 | Prescription and actual value shown together | The difference can be checked | No trend or professional evaluation yet |
 | Redirect after save | The user sees the saved state | Protection against resubmission is provided by the backend in addition |

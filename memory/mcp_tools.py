@@ -10,6 +10,7 @@ from datetime import date
 
 from django.db import close_old_connections
 from django.db.models import Q
+from django.utils import timezone
 
 from coaching.observability import log_event, request_id_var
 from training import plan_changes
@@ -90,7 +91,7 @@ def get_athlete_context(coach, athlete_id):
     """Active memories plus the most recent sessions with prescribed and actual sets."""
     athlete = _athlete(coach, athlete_id)
     memories = athlete.memories.filter(status=MemoryStatus.ACTIVE)
-    sessions = (TrainingSession.objects.filter(plan__athlete=athlete, scheduled_date__lte=date.today())
+    sessions = (TrainingSession.objects.filter(plan__athlete=athlete, scheduled_date__lte=timezone.localdate())
         .select_related("plan").prefetch_related("sets__performance").order_by("-scheduled_date", "-pk")
         [:RECENT_SESSIONS])
     recent = []
@@ -106,7 +107,7 @@ def get_athlete_context(coach, athlete_id):
         recent.append({"session_id": session.pk, "date": session.scheduled_date.isoformat(),
             "plan": session.plan.title, "plan_version": session.plan.version, "session": session.title,
             "status": session.status, "sets": sets})
-    upcoming = (TrainingSession.objects.filter(plan__athlete=athlete, scheduled_date__gt=date.today(),
+    upcoming = (TrainingSession.objects.filter(plan__athlete=athlete, scheduled_date__gt=timezone.localdate(),
         status=SessionStatus.PLANNED).select_related("plan").order_by("scheduled_date", "pk")[:UPCOMING_SESSIONS])
     return {
         "athlete": {"id": athlete.pk, "name": athlete.name},
@@ -156,7 +157,6 @@ def save_memory_on_coach_request(coach, athlete_id, category, content, exercise=
     return _write(coach, athlete_id, MemorySource.AI_COACH_REQUEST, category, content, exercise, "", observed_on)
 
 
-
 def propose_session_change(coach, athlete_id, session_id, kind, reason, new_date=None):
     """Create a move, skip or move_rest proposal for one session; the coach approves it in the app."""
     athlete = _athlete(coach, athlete_id)
@@ -187,7 +187,10 @@ def propose_reschedule(coach, athlete_id, moves, reason):
             session = TrainingSession.objects.get(pk=int(move["session_id"]), plan__athlete=athlete)
         except (KeyError, TypeError, ValueError, TrainingSession.DoesNotExist) as exc:
             raise ValueError(f"Unknown or invalid session in moves: {move!r}") from exc
-        pairs.append((session, _parse_date(move.get("new_date"), "new_date")))
+        new_date = _parse_date(move.get("new_date"), "new_date")
+        if new_date is None:
+            raise ValueError(f"new_date is missing for session {session.pk}.")
+        pairs.append((session, new_date))
     if len({session.plan_id for session, _ in pairs}) != 1:
         raise ValueError("All sessions of one reschedule must belong to the same plan.")
     try:

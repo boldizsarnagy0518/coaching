@@ -1,16 +1,17 @@
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from memory import mcp_tools
 
 from . import plan_changes
 from .models import Athlete, ChangeStatus, PlanChange, PlannedSet, SessionStatus, SetLog, TrainingPlan, TrainingSession
 
-TODAY = date.today()
+TODAY = timezone.localdate()
 
 
 class PlanChangeRuleTests(TestCase):
@@ -318,4 +319,28 @@ class PartialAndBatchTests(TestCase):
         self.assertEqual(names, sorted(names))
         titles = [p.title for p in self.client.get(reverse("athlete", args=[self.athlete.pk])).context["plans"]]
         self.assertEqual(titles, ["Újabb blokk", "Blokk"])
+
+    def test_batch_refuses_the_same_session_twice(self):
+        moves = [(self.days[1], TODAY + timedelta(days=8)), (self.days[1], TODAY + timedelta(days=9))]
+        with self.assertRaisesMessage(plan_changes.PlanChangeError, "csak egyszer"):
+            plan_changes.propose_batch(self.coach, self.plan, moves)
+        self.assertFalse(PlanChange.objects.exists())
+
+    def test_ai_reschedule_needs_a_date_for_every_move(self):
+        with self.assertRaisesMessage(ValueError, "new_date is missing"):
+            mcp_tools.propose_reschedule(self.coach, self.athlete.pk, [{"session_id": self.days[1].pk}],
+                "A sportoló négy napot tud edzeni")
+
+    def test_forms_link_back_and_skipped_session_takes_no_new_sets(self):
+        for name, target, back in [("plan-create", self.athlete.pk, reverse("athlete", args=[self.athlete.pk])),
+                ("session-create", self.plan.pk, reverse("plan", args=[self.plan.pk])),
+                ("set-create", self.days[1].pk, reverse("session", args=[self.days[1].pk]))]:
+            with self.subTest(view=name):
+                self.assertContains(self.client.get(reverse(name, args=[target])), f'href="{back}"')
+        plan_changes.approve(self.coach, plan_changes.propose(self.coach, self.days[1], "skip"))
+        url = reverse("set-create", args=[self.days[1].pk])
+        response = self.client.post(url, {"exercise": "Guggolás", "reps": 5, "weight_kg": "100"})
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(self.days[1].sets.exists())
+        self.assertNotContains(self.client.get(reverse("session", args=[self.days[1].pk])), url)
 

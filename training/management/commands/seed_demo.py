@@ -1,8 +1,9 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 
 from memory import services
 from memory.models import MemorySource
@@ -25,7 +26,7 @@ class Command(BaseCommand):
             raise CommandError("Create the user first: python manage.py createsuperuser") from exc
         athlete, _ = Athlete.objects.get_or_create(coach=coach, name="Demó sportoló · szintetikus")
         plan, _ = TrainingPlan.objects.get_or_create(athlete=athlete, title="Demó alapozó blokk")
-        today = date.today()
+        today = timezone.localdate()
         sessions = [
             ("A nap · erőalap", today, [("Szünetes fekvenyomás", 5, 60), ("Szünetes fekvenyomás", 5, 60),
                 ("Guggolás", 5, 80)]),

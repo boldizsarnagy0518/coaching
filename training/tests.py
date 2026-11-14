@@ -10,6 +10,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.test import Client, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from .models import Athlete, PlannedSet, SetLog, TrainingPlan, TrainingSession
 
@@ -155,7 +156,7 @@ class JournalTests(TestCase):
 
     def test_seed_demo_future_weeks(self):
         call_command("seed_demo", username=self.coach.username, weeks=2, stdout=StringIO())
-        future = TrainingSession.objects.filter(plan__athlete__coach=self.coach, scheduled_date__gt=date.today())
+        future = TrainingSession.objects.filter(plan__athlete__coach=self.coach, scheduled_date__gt=timezone.localdate())
         self.assertGreaterEqual(future.count(), 6)
         self.assertTrue(all(session.scheduled_date.weekday() in (0, 2, 4) for session in future
             if "hét" in session.title))

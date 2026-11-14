@@ -116,6 +116,8 @@ def propose_batch(coach, plan, moves, reason="", source=ChangeSource.COACH):
     moves = [(session, new_date) for session, new_date in moves if new_date and new_date != session.scheduled_date]
     if not moves:
         raise PlanChangeError("Egyetlen dátum sem változott.")
+    if len({session.pk for session, _ in moves}) != len(moves):
+        raise PlanChangeError("Egy edzés csak egyszer szerepelhet az átütemezésben.")
     if len(moves) > MAX_BATCH_SIZE:
         raise PlanChangeError(f"Egyszerre legfeljebb {MAX_BATCH_SIZE} edzés helyezhető át.")
     reason = _validate_common(plan, coach, reason, source, [session for session, _ in moves])
