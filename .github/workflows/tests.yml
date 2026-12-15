@@ -17,3 +17,7 @@ jobs:
       - run: uv run coverage run manage.py test
       # Fails the job below the threshold configured in pyproject.toml.
       - run: uv run coverage report
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test demo/metrics.test.mjs

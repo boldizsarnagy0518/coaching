@@ -1,6 +1,6 @@
 # Automated checks
 
-[Project overview](../../README.md) · Updated: 17 October 2026
+[Project overview](../../README.md) · Updated 15 December 2026
 
 ## Responsibility
 
@@ -8,11 +8,11 @@ The [tests.yml](tests.yml) GitHub Actions workflow checks the project on push an
 
 ## Current state
 
-Ubuntu runner, Python 3.12, pinned uv 0.8.14. The workflow installs from the lockfile and runs ruff, the Django system check, the missing-migration check, and the tests under coverage; `coverage report` fails the job below 85% branch coverage. Its GitHub permission is `contents: read` only; there is no deployment step.
+The Ubuntu job uses Python 3.12, uv 0.8.14 and Node.js 24. It installs the locked Python dependencies, runs Ruff, checks Django and migration drift, then runs the full Django suite and a coverage report. The minimum combined Python coverage is 85% with branch measurement enabled. Node’s built-in test runner checks the demo calculations and chart output without installing npm dependencies.
 
-**Evidence:** the latest local run passed all tests (93 tests, 96% branch coverage; per-module counts are in the [training](../../training/README.md) and [memory](../../memory/README.md) READMEs) and the Django check reported no issues. The result of the workflow on GitHub has to be checked separately; the existence of the configuration and a local success do not prove a remote CI success.
+The local suite passed 110 Django tests with 96% coverage and 9 JavaScript tests. Check the [Actions page](https://github.com/boldizsarnagy0518/coaching/actions/workflows/tests.yml) for the result on a particular revision. Only read access to repository contents is requested. There is no deployment step.
 
-**Not done:** browser E2E tests, tests on PostgreSQL and on multiple Python versions, load testing, automatic deployment.
+**Outside this workflow** — automated browser tests, tests on PostgreSQL and on multiple Python versions, load testing, automatic deployment.
 
 ## Decisions and reasoning
 
@@ -30,4 +30,4 @@ The root [README](../../README.md) lists the local commands. Remote result: the 
 
 ## Next step
 
-With plan versioning: regression tests that past performance is kept and stale approvals are rejected. When PostgreSQL is introduced, tests must run on it too.
+Recheck concurrency against the target database if the journal moves beyond SQLite.

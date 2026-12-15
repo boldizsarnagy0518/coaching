@@ -1,6 +1,8 @@
 # CSV and Google Sheets data transfer
 
-[Project overview](../../README.md) · Updated: 17 October 2026
+[Project overview](../../README.md) · Updated: 13 December 2026
+
+The [English weekly demonstration](../../demo/README.md#spreadsheet-contract) has its own fixed example CSV. It validates synthetic edits inside the browser and never adds rows to the journal. The paths below describe the authenticated journal.
 
 ## Current state
 

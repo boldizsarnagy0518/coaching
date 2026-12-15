@@ -1,0 +1,91 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Weekly review · Setline</title>
+  <link rel="icon" href="{% static 'demo/mark.svg' %}">
+  <link rel="stylesheet" href="{% static 'demo/review.css' %}">
+  <script type="module" src="{% static 'demo/review.js' %}"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand"><i></i>SETLINE</div>
+      <nav aria-label="Workspace">
+        <button data-nav="review" aria-current="page">Weekly review</button>
+        <button data-nav="log">Training log</button>
+      </nav>
+      <div class="tools">
+        <button id="about">Synthetic demo<i data-icon="info"></i></button>
+        <button id="sheet" class="outline" aria-label="Sheets CSV"><i data-icon="sheet"></i><span>Sheets CSV</span></button>
+        <button id="reset" title="Reset demo" aria-label="Reset demo"><i data-icon="reset"></i></button>
+        <button id="theme" aria-label="Switch theme"></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="controls">
+      <div class="week">
+        <button id="earlier" aria-label="Previous week"><i data-icon="left"></i></button>
+        <label class="picker"><i data-icon="calendar"></i><span id="dates"></span><i data-icon="down"></i><select id="week" aria-label="Training week"></select></label>
+        <button id="later" aria-label="Next week"><i data-icon="right"></i></button>
+      </div>
+      <span id="period"></span>
+      <div id="rate"></div>
+      <button class="outline" id="summary" aria-label="Week summary"><i data-icon="report"></i><span>Week summary</span></button>
+    </div>
+    <div id="workspace">
+      <section id="athletes" aria-label="Athlete roster">
+        <div class="roster-head">
+          <div class="line"><h1>Review queue</h1><button id="rules"><i data-icon="info"></i>Flag rules</button></div>
+          <div id="filters" role="group" aria-label="Review status">
+            <button data-filter="pending" aria-pressed="true">To review <b></b></button>
+            <button data-filter="reviewed">Reviewed <b></b></button>
+            <button data-filter="all">All <b></b></button>
+          </div>
+          <div class="search-row">
+            <label class="search"><i data-icon="search"></i><input id="find" type="search" autocomplete="off" placeholder="Find athlete" aria-label="Find athlete"></label>
+            <label class="picker outline" title="Filter by finding"><i data-icon="filter"></i>
+              <select id="kind" aria-label="Filter by finding">
+                <option value="">All findings</option><option value="missing">Missing log</option>
+                <option value="unknown">Partial log</option><option value="partial">Partial session</option>
+                <option value="missed">Confirmed miss</option><option value="effort">RPE deviation</option>
+                <option value="high">Above target ≥1</option><option value="low">Below target ≥1</option>
+                <option value="reps">Reps short</option><option value="complete">All sessions complete</option>
+              </select>
+            </label>
+            <label class="picker outline" title="Sort athletes"><i data-icon="sort"></i>
+              <select id="sort" aria-label="Sort athletes">
+                <option value="">Flagged first</option><option value="name">Name A–Z</option><option value="-name">Name Z–A</option>
+                <option value="-flags">Most flags</option><option value="flags">Fewest flags</option>
+                <option value="complete">Lowest completion</option><option value="-complete">Highest completion</option>
+              </select>
+            </label>
+          </div>
+          <div id="active-filter"></div>
+        </div>
+        <div id="roster"></div>
+      </section>
+      <section id="profile" aria-label="Athlete detail" tabindex="-1"></section>
+    </div>
+    <section id="log" hidden aria-label="Training log">
+      <div class="line"><h1>Training log</h1>
+        <label class="search"><i data-icon="search"></i><input type="search" id="log-search" placeholder="Find athlete" aria-label="Search training log"></label>
+      </div>
+      <div id="records"></div>
+    </section>
+    <footer id="origin"></footer>
+    <noscript>Enable JavaScript for the interactive synthetic review.</noscript>
+  </main>
+  <dialog id="dialog" aria-labelledby="modal-title">
+    <div class="dialog-head"><h2 id="modal-title"></h2><button aria-label="Close" id="close"><i data-icon="close"></i></button></div>
+    <section id="content"></section>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <span id="announce" class="sr" role="status"></span>
+  {{ sheet|json_script:"fixture" }}
+</body>
+</html>

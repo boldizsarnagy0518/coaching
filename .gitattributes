@@ -1,0 +1,8 @@
+# Keep the fixture and copied static assets byte-identical across checkouts.
+demo/sample.csv text eol=lf
+demo/static/demo/*.js text eol=lf
+demo/static/demo/*.css text eol=lf
+demo/static/demo/*.svg text eol=lf
+demo/static/demo/fonts/*.txt text eol=lf
+*.woff2 binary
+*.png binary

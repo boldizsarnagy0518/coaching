@@ -1,13 +1,17 @@
 # Implementation status
 
-[Project overview](../README.md) · [Documentation conventions](README.md)
+[Project overview](../README.md) · [Documentation conventions](README.md) · Updated 15 December 2026
 
-## Completed technical work packages
+## English demonstration
+
+[Setline](../demo/README.md) runs in the browser with eight weeks of synthetic training. The [static export](../demo/EXPORT.md) and Django `/demo/` route share the same template, fixture and calculation code. CSV changes and review marks live only in the open tab. [Visual walkthrough](visual-review.md).
+
+## Hungarian journal
 
 **Training log prototype**
 
 - Django 5.2, local SQLite, versioned database migrations.
-- Login and server-side coach data isolation in every app view.
+- Login and server-side coach data isolation in all journal views.
 - Creating athletes, plans, sessions and prescribed sets.
 - Actual performance in a separate record: reps, kg, optional set RPE.
 - Mobile-friendly server-rendered UI, save feedback and partial logging status.
@@ -27,6 +31,8 @@ Per-athlete curated memory with fixed categories, near-duplicate rejection, reas
 
 Plans have a version number; a session without logged sets can be moved or skipped, the remaining sets of a partially logged session can be moved to a new continuation session, and several sessions can be rescheduled as one batch (one version, all or nothing), always through a proposal with a before/after view and coach approval. Memory entries can be edited under the same rules as new ones. A proposal goes stale only if one of its own sessions changed after it was made (per-session check); AI memory proposals that overlap an open entry are marked as a possible repeat instead of being refused; skipped sessions cannot be logged. The AI can propose such changes through the MCP server, but cannot apply them. [State and decisions](../training/README.md).
 
+Reopening a closed decision now shows the stored event. Remaining-set approvals compare the signed reviewed set list with the current source inside the write transaction. A change that is still eligible requires a new decision. An ineligible proposal becomes stale.
+
 **Testability, observability and stability**
 
 Lint (ruff) and branch coverage with an 85% gate in CI; request IDs, request and domain event logs without personal text; public `/healthz`; SQLite WAL with busy timeout and immediate write transactions for the web and MCP processes; verified backups with retention and a timeout; error-isolated MCP tool calls; Hungarian 404/500 pages and a 409 conflict page; basic security headers. [State and decisions](../ops/README.md).
@@ -37,17 +43,14 @@ Restore command with a safety copy and a recorded restore drill; a backup schedu
 
 A "training logbook" look chosen to avoid generic AI-generated UI patterns: paper-and-ink colours with one signal colour for pending items, condensed headings, tabular figures, lists and a real set table instead of card grids, concrete wording, light and dark mode. The dashboard now shows how many changes and memory proposals wait per athlete. [State and decisions](../static/README.md).
 
-**Verification:** 93 local tests passed (96% branch coverage); the multi-process concurrency check passed after these changes; the online download is tested with a simulated response; a manual stdio smoke test of the MCP server succeeded. Real use in an AI client has not been tried yet.
+**Verification:** 110 Django tests passed with 96% coverage including branches, alongside nine JavaScript tests. Ruff, Django checks and the migration check passed. The English demo was inspected in a browser including phone viewports. The earlier multi-process check and manual stdio MCP smoke test were not repeated in this phase. Journal downloads use a simulated response in tests. An independent trial with a coach remains open.
 
-## Next technical work packages
+## Current limits
 
-1. Trying the MCP server in a real AI client with synthetic data and tuning the memory rules (guide: [mcp-trial.md](mcp-trial.md)).
-2. Versioned prescriptions, so load and exercise swaps can use the same approval flow.
-3. Adding or removing sessions inside a proposal.
-4. Repeating the concurrency check after larger data-model changes.
+The journal targets local, coach-operated use. The authenticated transfer screen previews external data and cannot apply a workbook to a plan. Athlete logins, load or exercise changes through proposals, editing past logs and a private Google connection are outside the current implementation. A production rollout would require separate operational, privacy, access and concurrency reviews.
 
-## Not done yet
+## Next technical checks
 
-Athlete self-service login; approved CSV import and column mapping; private Google Sheets connection; correction workflow for past logs; full offline operation; load/exercise changes; prescription versioning; in-app AI chat and AI-assisted plan proposals; billing; public deployment; scheduled and off-machine backups; load testing beyond the single-machine concurrency check; a complete data-handling process.
-
-The current UI is built for coaches: the coach records the athlete's data. The app does not change loads automatically and gives no injury-management advice. It is not yet suitable for running a live service with real athlete data.
+- Recheck [approval behaviour](plan-change-regressions.md) under simultaneous writers before changing database backends.
+- Exercise the [MCP guide](mcp-trial.md) with synthetic data if evaluating a third-party client.
+- Verify the static demonstration on physical phones and additional browser engines.

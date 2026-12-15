@@ -11,6 +11,10 @@ Keep implementation details and verification evidence close to the code. Keep pr
 | Document | Scope |
 |---|---|
 | [Implementation status](implementation-status.md) | Working components and open technical questions |
+| [Setline](../demo/README.md) | Spreadsheet contract, rules and module structure |
+| [Visual review](visual-review.md) | Synthetic screenshots, design decisions and browser checks |
+| [Static export](../demo/EXPORT.md) | Build and deployment boundary |
+| [Plan review regressions](plan-change-regressions.md) | How the journal handles changed work and historical decisions |
 | [MCP trial](mcp-trial.md) | Synthetic test scenarios for an optional local client |
 | [CSV and Google Sheets](data-transfer/README.md) | Authenticated journal transfers and their limits |
 

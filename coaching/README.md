@@ -1,6 +1,6 @@
 # Application configuration and login
 
-[Project overview](../README.md) · Updated: 17 October 2026
+[Project overview](../README.md) · Updated: 13 December 2026
 
 ## Responsibility
 
@@ -11,6 +11,7 @@ Assembles the Django project: database, sessions, login, URL routing, templates 
 - [settings.py](settings.py) loads the settings from [configuration.py](configuration.py).
 - SQLite database in the project root; Hungarian language, Europe/Budapest time zone.
 - Django login and POST-based logout; session and CSRF handling.
+- The read-only [English weekly review](../demo/README.md) is available at `/demo/` without login. It renders a synthetic fixture independently of journal data. All journal access rules still apply.
 - [urls.py](urls.py) wires together login, the admin site and the app modules.
 - Local development mode by default, accepting localhost host names only. The secret key comes from an environment variable or from a local, Git-ignored file.
 - [observability.py](observability.py): request ID middleware (first in the middleware list), request timing log, `log_event` for domain events, `/healthz`.

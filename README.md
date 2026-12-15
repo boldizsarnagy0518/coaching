@@ -1,70 +1,125 @@
-# Coaching
+# Setline
 
-An application that supports powerlifting coaches in plan adjustment, training logging and remembering each athlete's history.
+**A weekly training review for powerlifting coaches who work in spreadsheets.**
 
-## Modules and current state
+A coach can see four completed sessions and still miss a set that went well above the prescribed effort. Setline groups the week by athlete, explains which records need attention and takes the coach back to the exact sets behind each finding.
 
-Updated: 17 October 2026. A local coach training-log prototype with a curated athlete memory and a local MCP server works. The state, decisions and limits of each part are in its own README.
+[Run locally](#run-setline-locally) · [Visual walkthrough](docs/visual-review.md) · [Data contract](demo/README.md#spreadsheet-contract) · [Static export](demo/EXPORT.md) · [Technical status](docs/implementation-status.md)
 
-| Part | State | Details |
-|---|---|---|
-| Application settings and login | Works for local use | [coaching](coaching/README.md) |
-| Athletes, plans and logging | Data flow, plan versions, move/skip/remaining-sets/batch reschedule proposals with approval | [training](training/README.md) |
-| Database schema | Three training migrations; the memory app has its own | [migrations](training/migrations/README.md) |
-| Demo data and management commands | Synthetic example for an existing account | [management](training/management/README.md) |
-| User interface and forms | Hungarian, server-rendered coach screens; lists and tables, attention tags | [templates](templates/README.md) |
-| Styling | "Training logbook" look: paper and ink, one signal colour, light/dark, phone-first | [static](static/README.md) |
-| Athlete memory and MCP server | Coach entries, reviewed AI proposals, local stdio MCP server | [memory](memory/README.md) |
-| Operations | Request IDs and logs, domain events, `/healthz`, SQLite WAL, verified backup and restore, backup scheduling script, demo login | [ops](ops/README.md) |
-| Automated checks | 93 local tests pass, 96% branch coverage, lint; CI defined | [workflows](.github/workflows/README.md) |
-| Technical documentation | Implementation status and conventions | [docs](docs/README.md) |
-| CSV and Google Sheets | CSV export, file and published-link preview | [Data transfer](docs/data-transfer/README.md) |
+![Setline in dark mode. Ten athletes need review. The selected lifter completed all four sessions but exceeded target RPE by 1.5 on a squat set.](docs/screenshots/setline/weekly-dark.png)
 
-Every module README describes, in the same structure, its responsibility, what works and what is missing, the **what–why–consequence** decisions, verification and the next step. When a feature changes, the affected README is updated too. The exact rule is in the [documentation guide](docs/README.md); project rules, including the language rule (English docs and comments, Hungarian UI), are in [AGENTS.md](AGENTS.md).
+## Follow one finding
 
-## Data
+1. **Start with the review queue.** In the fictional week of 7–13 December, 93 of 99 due sessions were logged as complete. Ten of 25 lifters still have something to check.
+2. **Open Nora’s squat.** Row 2103 in the [sample CSV](demo/sample.csv) records 125 kg for five reps. The target rating of perceived exertion (RPE) was 7.5. The reported effort was 9. That difference of +1.5 explains the flag.
+3. **Check the trend.** Select squat, bench press or deadlift. Every plotted load opens its original set. Missing or unmatched weeks break the line.
+4. **Choose Review & next.** Liam’s Friday log is blank. The coach can see that the report is missing, while attendance remains unknown. Review marks stay in the current tab and can be reopened.
 
-Only code, technical documentation and synthetic examples may go into the repository. Do not commit real athlete data, interviewees' contact details, databases, passwords or API keys. Local data files belong in the Git-ignored `private/` folder.
+<p>
+  <a href="docs/screenshots/setline/roster.png"><img alt="Phone queue with missing, partial and confirmed missed sessions" width="30%" src="docs/screenshots/setline/roster.png"></a>
+  <a href="docs/screenshots/setline/mobile-light.png"><img alt="Light theme athlete detail and planned versus actual effort" width="30%" src="docs/screenshots/setline/mobile-light.png"></a>
+  <a href="docs/screenshots/setline/mobile-analytics.png"><img alt="Eight weeks of comparable squat triples on a phone" width="30%" src="docs/screenshots/setline/mobile-analytics.png"></a>
+</p>
 
-## Running locally
+[Light desktop](docs/screenshots/setline/weekly-light.png) · [Source inspection](docs/screenshots/setline/rpe-source.png) · [Chart detail](docs/screenshots/setline/squat-trend.png) · [Before and after](docs/visual-review.md#before-and-after)
 
-Python 3.12+ and `uv` are required. Dependency versions are pinned in `uv.lock`.
+## Run Setline locally
 
-```powershell
+From the repository root, use Python 3.12+ and [uv](https://docs.astral.sh/uv/). The first sync downloads the locked dependencies.
+
+```sh
 uv sync --locked
-uv run python manage.py migrate
-uv run python manage.py createsuperuser
-uv run python manage.py seed_demo --username YOUR_USERNAME
-uv run python manage.py runserver 127.0.0.1:8765
+uv run python -m demo.export
+uv run python -m http.server 8894 --bind 127.0.0.1 --directory .local/setline-static
 ```
 
-Open http://127.0.0.1:8765 and log in with the account you created. To open the demo on a phone in the same home Wi-Fi: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts
-un-demo-lan.ps1` (details in the [operations README](ops/README.md)). To try the app without touching your own database, use the demo setup in the [operations README](ops/README.md) (`COACHING_DB_PATH`, `create_demo_coach`). Loading demo data is optional and creates only a synthetic session. `createsuperuser` asks for the password interactively; there is no hard-coded demo password. Another coach test account can be created the same way.
+Open [http://127.0.0.1:8894/](http://127.0.0.1:8894/). No account, migration, API key or Google connection is required. Stop with Ctrl+C. The generated folder is ignored by Git and can be rebuilt from source. [Static hosting instructions](demo/EXPORT.md) explain what can be published independently.
+
+## Two interfaces, separate data
+
+| | Setline demo | Coaching journal |
+|---|---|---|
+| Audience | A reviewer exploring an English training workflow | A signed-in coach using the Hungarian local prototype |
+| Entry | Standalone static site or Django `/demo/` | Django `/` |
+| Source | 25 fictional lifters, eight completed weeks, 800 sessions and 2,400 sets | Coach-owned athletes, plans, prescriptions and performance logs |
+| Writes | Local file parsing and temporary tab state | Django services, ownership checks and SQLite transactions |
+| Boundary | No journal queries or server uploads | Login required for journal records. Never include the journal in a static deployment. |
+
+### Architecture
+
+```mermaid
+flowchart TD
+    F["Python synthetic fixture"] --> T["Shared Setline template and assets"]
+    T --> B["Static export"]
+    T --> D["Django /demo/"]
+    B --> V["Browser review"]
+    D --> V
+    C["Edited sample CSV"] --> V
+    V --> R["Validate and reconcile sets"]
+    R --> Q["Review queue, lift trends and source rows"]
+    subgraph Journal["Separate local journal"]
+      J["Signed-in coach"] --> S["Django views and services"]
+      M["Optional local MCP tools"] --> S
+      S --> DB[("SQLite")]
+    end
+```
+
+The [exporter](demo/export.py) uses a standalone Django template engine at build time. The static site runs on plain HTML, CSS, ES modules, SVG and local fonts. The journal uses Django 5.2, server-rendered forms and SQLite. An optional local MCP server exposes coach-scoped tools. No model or external AI service is needed to run either interface.
+
+### From sheet to evidence
+
+| Step | How the result is produced |
+|---|---|
+| Validate | Match the header, row order and fixed prescription columns against the [generated fixture](demo/dataset.py). Reject invalid statuses, contradictory actuals and out-of-range numbers before replacing the current view. |
+| Reconcile | The prescribed rows establish expected sessions. Separate missing reports, partially reported logs, explicitly unfinished work and confirmed misses. Skips are excluded from the completion denominator. |
+| Compare | Subtract target RPE from actual on each set with both values. Flag absolute differences of at least one point. Count affected sessions once and queue each athlete once. |
+| Visualise | Compare the first set of the same lift with exactly three recorded reps at RPE 8. Show kilograms and dates, preserve zero, and retain the CSV row number for drill-down. |
+
+[Calculation code](demo/static/demo/metrics.js) · [Rendering](demo/static/demo/visuals.js) · [Browser interactions](demo/static/demo/review.js) · [Design decisions](docs/visual-review.md)
+
+## Run the private journal locally
+
+Use a fresh development database and synthetic data. After `uv sync --locked`, run the following in PowerShell.
+
+```powershell
+$env:COACHING_DB_PATH = ".local/reviewer.sqlite3"
+uv run python manage.py migrate
+uv run python manage.py createsuperuser --username reviewer
+uv run python manage.py seed_demo --username reviewer
+uv run python manage.py runserver 127.0.0.1:8893
+```
+
+Choose a local password interactively. Create the account and seed it once. Open [the journal](http://127.0.0.1:8893/) or [the English demo](http://127.0.0.1:8893/demo/) on this server. Keep the development server on loopback.
+
+The journal stores planned work separately from logged performance. Coaches approve schedule changes. The [approval regressions](docs/plan-change-regressions.md) cover two important cases. A changed set list requires renewed review. A closed decision displays the stored outcome even after later edits.
 
 ## Verification
 
-```powershell
+The local run passed **110 Django tests** with **96% Python coverage including branches**, plus **9 JavaScript tests**. Ruff, Django checks and the migration drift check passed. The Python coverage gate is 85%. JavaScript tests use Node.js 24 and its built-in runner.
+
+```sh
 uv run ruff check .
 uv run python manage.py check
 uv run python manage.py makemigrations --check --dry-run
 uv run coverage run manage.py test
 uv run coverage report
+node --test demo/metrics.test.mjs
 ```
 
-`coverage report` fails below 85% branch coverage. Backups: `uv run python manage.py backup_db`; health check: `/healthz`. Details in the [operations README](ops/README.md).
+[GitHub Actions](https://github.com/boldizsarnagy0518/coaching/actions/workflows/tests.yml) · [Workflow definition](.github/workflows/tests.yml) · [Browser review](docs/visual-review.md#browser-checks)
 
-## Current features and limits
+## Limits and next steps
 
-Athlete → plan → session → prescribed set → actual performance. A session that has not been logged can be moved or skipped, the remaining sets of a partial session can be moved to a new day, and several sessions can be rescheduled together, always through a proposal with a before/after view; approval creates a new plan version, and an approval based on an outdated plan is refused. A coach can only access their own athletes; prescribed and actual data are stored separately. Repeating an identical log submission does not duplicate. The UI is Hungarian and phone-friendly.
+The demo accepts only the provided synthetic CSV layout. Sheets connectivity is simulated. Reloading clears imported values and review marks. The example uses closed weeks and a fixed matching rule. It makes no prediction about injury, readiness or maximum strength.
 
-Per athlete, the coach keeps a curated memory of durable facts (pain, technique issues, preferences, constraints, goals, decisions). An AI client connected through the local MCP server can read it together with recent sessions, save facts the coach explicitly asks it to remember, and propose new ones, as well as session moves or skips, for the coach to approve.
+The journal remains a local prototype. Neither interface has been validated as a production service. Next steps are to observe coaches checking unfamiliar records, test the mobile flow on physical devices and evaluate how different sheet layouts affect reconciliation. No customer adoption or time savings are claimed.
 
-This is a **coach prototype** for local use with synthetic data. CSV export and a CSV / Google Sheets preview exist; approved import, a private Google connection, athlete self-service login, load or exercise changes and an in-app AI chat do not yet. Later editing of the log is not done; a different repeated submission returns a 409 conflict and keeps the earlier data.
+## Module index
 
-- [Detailed status and next tasks](docs/implementation-status.md)
-
-## Technology decision
-
-Django 5.2 and server-rendered HTML: one Python application provides authentication, forms, data handling and a mobile-friendly UI. The local trial uses SQLite; moving to PostgreSQL and checking its transactional behaviour is a separate step. The app itself makes no AI calls and needs no API key; AI access goes through a local MCP server (official `mcp` Python SDK) that an AI client such as Claude Desktop starts on the coach's machine. Data returned by its tools reaches that client's AI provider, see the [memory README](memory/README.md).
-
-The local secret key is written to the excluded `.local/` folder on first run. The database is excluded too. Development settings accept localhost only. Do not expose the development server publicly: external use requires a separate deployment, data-protection and security work package. `DJANGO_DEBUG=false` requires the `DJANGO_SECRET_KEY` environment variable, but that alone is not a finished production configuration.
+| Area | Technical guides |
+|---|---|
+| Setline | [Demo and calculations](demo/README.md) · [Static export](demo/EXPORT.md) · [Visual review](docs/visual-review.md) |
+| Journal | [Configuration and login](coaching/README.md) · [Plans and logging](training/README.md) · [Migrations](training/migrations/README.md) · [Synthetic seed commands](training/management/README.md) |
+| Interface | [Hungarian templates](templates/README.md) · [Journal styling](static/README.md) |
+| Data | [Journal CSV transfer](docs/data-transfer/README.md) · [Athlete memory and MCP](memory/README.md) |
+| Maintenance | [Operations and backups](ops/README.md) · [Automated checks](.github/workflows/README.md) · [Documentation conventions](docs/README.md) · [Implementation status](docs/implementation-status.md) |

@@ -33,6 +33,7 @@ htmlcov/
 /review/
 /docs/screenshots/*.jpg
 node_modules/
+/dist/setline/
 *.sqlite
 *.sqlite-*
 *.db
