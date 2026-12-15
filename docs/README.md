@@ -1,33 +1,22 @@
-# Status, decisions and validation
+# Technical documentation
 
-[Project overview](../README.md) · Updated: 17 October 2026
+[Project overview](../README.md) · Updated 15 December 2026
 
 ## Responsibility
 
-Keep the working product, the planned features and the not-yet-proven business assumptions clearly apart. The module READMEs, next to the code, show the local state and the reasoning behind decisions.
+Keep implementation details and verification evidence close to the code. Keep private data, business research and field notes outside the repository.
 
 ## Current state
 
-| Document | Role |
+| Document | Scope |
 |---|---|
-| [Implementation status](implementation-status.md) | Short summary of what is done and what comes next |
-| [Validation worksheet](validation-template.md) | Empty template for interviews, time measurement and the competitor trial |
-| [MCP trial in Claude Desktop](mcp-trial.md) | Setup with a demo database, ten scenarios and a scoring sheet; not yet carried out |
-| [CSV and Google Sheets](data-transfer/README.md) | Data transfer options, limits and the plan for a private connection |
-| [Current schedule](../elso_szakasz_utemterv.md) | 17 work weeks, 10 + 2 hours per week, moving break and gates |
-| [Research and product plan](../eroemelo_ai_kutatas_es_terv.md) | Sources, alternatives, pricing and professional hypotheses |
-
-Market validation is still open. Writing code does not replace the interviews, the time measurement or actually trying Kaizer. The technical prototype was brought forward at the user's explicit request.
+| [Implementation status](implementation-status.md) | Working components and open technical questions |
+| [MCP trial](mcp-trial.md) | Synthetic test scenarios for an optional local client |
+| [CSV and Google Sheets](data-transfer/README.md) | Authenticated journal transfers and their limits |
 
 ## Decisions and reasoning
 
-| Decision | Why? | Consequence / limit |
-|---|---|---|
-| One README per module | When opening the code, it is visible where we are and why it was built this way | Must be maintained with every relevant feature change |
-| One central index | The project stays easy to overview as a whole | Details are not copied into every document |
-| Separate fact, plan and hypothesis | Nothing should look finished or proven when it is not | Every status claim needs verification evidence |
-| Relative work weeks | Weekly capacity and the moving date can change | Calendar deadlines are agreed separately |
-| English documentation, Hungarian UI | Code and docs stay readable for any developer or tool; users see their own language | UI strings and docs are maintained in different languages |
+Each module owns its README. The project index links to those guides so a reviewer can trace a behaviour to its implementation. Separate observations, limitations and proposals. Keep the documentation in English and the journal interface in Hungarian.
 
 ## Documentation rule for further development
 
@@ -69,4 +58,4 @@ For documentation changes, check that the text matches the code, that relative l
 
 ## Next step
 
-Collect real validation data and record the gate decision.
+Recheck the module index and examples when behaviour changes.

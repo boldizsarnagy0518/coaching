@@ -17,21 +17,14 @@ Updated: 17 October 2026. A local coach training-log prototype with a curated at
 | Athlete memory and MCP server | Coach entries, reviewed AI proposals, local stdio MCP server | [memory](memory/README.md) |
 | Operations | Request IDs and logs, domain events, `/healthz`, SQLite WAL, verified backup and restore, backup scheduling script, demo login | [ops](ops/README.md) |
 | Automated checks | 93 local tests pass, 96% branch coverage, lint; CI defined | [workflows](.github/workflows/README.md) |
-| Planning and validation | Documented; market gate still open | [docs](docs/README.md) |
+| Technical documentation | Implementation status and conventions | [docs](docs/README.md) |
 | CSV and Google Sheets | CSV export, file and published-link preview | [Data transfer](docs/data-transfer/README.md) |
 
 Every module README describes, in the same structure, its responsibility, what works and what is missing, the **what–why–consequence** decisions, verification and the next step. When a feature changes, the affected README is updated too. The exact rule is in the [documentation guide](docs/README.md); project rules, including the language rule (English docs and comments, Hungarian UI), are in [AGENTS.md](AGENTS.md).
 
-## Planning
-
-- [Research and product plan](eroemelo_ai_kutatas_es_terv.md)
-- [Current schedule](elso_szakasz_utemterv.md): 17 work weeks, 10 + 2 hours per week, with a separate validation gate.
-
-The current schedule refines the research plan's earlier 16-week scenario. Meeting the validation gate has not been proven yet; written code does not replace interview results or a competitor trial.
-
 ## Data
 
-Only code, planning material and synthetic examples may go into the repository. Do not commit real athlete data, interviewees' contact details, databases, passwords or API keys. Local data files belong in the Git-ignored `private/` folder.
+Only code, technical documentation and synthetic examples may go into the repository. Do not commit real athlete data, interviewees' contact details, databases, passwords or API keys. Local data files belong in the Git-ignored `private/` folder.
 
 ## Running locally
 
@@ -69,7 +62,6 @@ Per athlete, the coach keeps a curated memory of durable facts (pain, technique 
 This is a **coach prototype** for local use with synthetic data. CSV export and a CSV / Google Sheets preview exist; approved import, a private Google connection, athlete self-service login, load or exercise changes and an in-app AI chat do not yet. Later editing of the log is not done; a different repeated submission returns a 409 conflict and keeps the earlier data.
 
 - [Detailed status and next tasks](docs/implementation-status.md)
-- [Validation worksheet](docs/validation-template.md)
 
 ## Technology decision
 

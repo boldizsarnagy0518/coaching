@@ -9,7 +9,7 @@
     result. Newer Microsoft Store builds keep the file in %LOCALAPPDATA%\Claude-Data\claude_<id>\.
 
 .EXAMPLE
-    powershell -NoProfile -ExecutionPolicy Bypass -File C:\Bolditarhaza\Python\Coaching\scripts\install-mcp-config.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-mcp-config.ps1
 #>
 param(
     [string]$Coach = "demo-coach",

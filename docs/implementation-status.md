@@ -1,8 +1,6 @@
 # Implementation status
 
-17 October 2026. The current schedule, reworked to 17 work weeks, is the reference.
-
-The detailed state and decision reasoning of each part is available from the [per-module README index](../README.md). Under the [documentation rule](README.md), these are updated together with later development.
+[Project overview](../README.md) · [Documentation conventions](README.md)
 
 ## Completed technical work packages
 
@@ -40,16 +38,6 @@ Restore command with a safety copy and a recorded restore drill; a backup schedu
 A "training logbook" look chosen to avoid generic AI-generated UI patterns: paper-and-ink colours with one signal colour for pending items, condensed headings, tabular figures, lists and a real set table instead of card grids, concrete wording, light and dark mode. The dashboard now shows how many changes and memory proposals wait per athlete. [State and decisions](../static/README.md).
 
 **Verification:** 93 local tests passed (96% branch coverage); the multi-process concurrency check passed after these changes; the online download is tested with a simulated response; a manual stdio smoke test of the MCP server succeeded. Real use in an AI client has not been tried yet.
-
-This is a technical foundation brought forward at the user's request. It does not prove that the validation gate has been met, and it does not mean all tasks of weeks 6–10 are complete.
-
-## Open validation
-
-- Document your own real cases; no invented interview or client data.
-- Coach and athlete interviews and the time measurement of at least 5 complete manual adjustments.
-- Actually trying Kaizer and one more alternative.
-- Evidence for the demand, time-cost and differentiation gate.
-- Whether coaches actually lose track of athlete history (the memory hypothesis), asked in the same interviews.
 
 ## Next technical work packages
 

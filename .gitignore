@@ -16,3 +16,26 @@ staticfiles/
 .coverage
 .coverage.*
 htmlcov/
+
+# Keep local research, commercial planning and raw review captures out of releases.
+/AUDIT.md
+/BUSINESS_MODEL.md
+/EXECUTIVE_SUMMARY.md
+/MARKET_RESEARCH.md
+/PRODUCT_STRATEGY.md
+/ROADMAP.md
+/VALIDATION_PLAN.md
+/elso_szakasz_utemterv.md
+/eroemelo_ai_kutatas_es_terv.md
+/docs/validation-template.md
+/docs/service-first/
+/demo/presentation.md
+/review/
+/docs/screenshots/*.jpg
+node_modules/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.pem
+*.key

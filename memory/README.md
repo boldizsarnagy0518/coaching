@@ -46,7 +46,7 @@ The server runs locally over stdio and exposes only the given coach's athletes. 
 
 Tools: `list_athletes`, `get_athlete_context` (active memories, pending count, last 5 sessions up to today with `session_id`, status and prescribed vs actual sets, next 10 planned sessions), `search_memories`, `propose_memory`, `save_memory_on_coach_request`, `propose_session_change` (move, skip or move the remaining sets of one session) and `propose_reschedule` (several sessions of one plan as one batch). Both become plan change proposals that the coach approves in the app, see the [training module](../training/README.md). The server's instructions tell the AI what is worth storing and what is not.
 
-**Data protection:** whatever the tools return is sent to the AI provider behind the client. Pain and injury entries can be health data. Use it with real athletes only after informing them and obtaining consent; until then, use synthetic data. See chapter 11 of the [research plan](../eroemelo_ai_kutatas_es_terv.md).
+**Data protection** — A connected client can send tool output to its AI provider. Use the [synthetic trial](../docs/mcp-trial.md). Keep personal and health information out of test data and tool calls.
 
 ## Decisions and reasoning
 
@@ -76,5 +76,4 @@ A manual stdio smoke test with the official MCP Python client (initialize, list 
 ## Next step
 
 1. Run the [Claude Desktop trial](../docs/mcp-trial.md) with synthetic data and check whether the AI proposes useful entries and leaves out the noise; tune the instructions and rules based on what you see.
-2. Add the memory question to the validation interviews (do coaches lose track of athlete history?).
-3. Later: an expiry or "review again" date for temporary issues, and an in-app chat that uses the same services.
+2. Consider a review date for temporary issues.

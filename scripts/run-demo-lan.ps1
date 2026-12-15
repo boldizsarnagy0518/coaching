@@ -10,7 +10,7 @@
     only on your home network and only with demo data.
 
 .EXAMPLE
-    powershell -NoProfile -ExecutionPolicy Bypass -File C:\Bolditarhaza\Python\Coaching\scripts\run-demo-lan.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-demo-lan.ps1
 #>
 param([int]$Port = 8765)
 

@@ -1,6 +1,6 @@
 # Trying the MCP server in Claude Desktop
 
-[Status, decisions and validation](README.md) · Updated: 6 November 2026
+[Technical documentation](README.md) · Updated 15 December 2026
 
 Goal: find out, with synthetic data, whether an AI client using the coaching MCP server helps a coach think about an athlete, stores the right facts and leaves out the noise. This is a guide and a scoring sheet; the trial itself has **not** been done yet.
 
@@ -31,10 +31,10 @@ Manual alternative: Claude Desktop → Settings → Developer → Edit config, t
   "mcpServers": {
     "coaching-memory": {
       "command": "uv",
-      "args": ["--directory", "C:\\Bolditarhaza\\Python\\Coaching", "run", "python", "manage.py",
+      "args": ["--directory", "C:\\path\\to\\coaching", "run", "python", "manage.py",
                "run_mcp_server", "--coach", "demo-coach"],
       "env": {
-        "COACHING_DB_PATH": "C:\\Bolditarhaza\\Python\\Coaching\\.local\\demo.sqlite3"
+        "COACHING_DB_PATH": "C:\\path\\to\\coaching\\.local\\demo.sqlite3"
       }
     }
   }
