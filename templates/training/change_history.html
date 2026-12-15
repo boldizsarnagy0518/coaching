@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block content %}
+<a class="back" href="{% url 'plan' change.plan_id %}">← {{ change.plan.title }}</a>
+<div class="page-head"><div>
+<h1>{{ change.get_status_display }} · {% if change.batch %}Átütemezés{% else %}{{ change.get_kind_display }}{% endif %}</h1>
+<p>{{ change.plan.athlete.name }} · {{ change.get_source_display }} · {{ change.reviewed_at|date:'Y. m. d. H:i' }}</p>
+<p>Kiindulás: {{ change.base_version }}. verzió{% if change.result_version %} · Eredmény: {{ change.result_version }}. verzió{% endif %}</p>
+</div></div>
+{% if change.reason %}<p>Indoklás: {{ change.reason }}</p>{% endif %}
+{% if change.status != 'approved' %}<p>A javaslat nem lépett életbe.</p>{% endif %}
+<section class="panel">
+{% for item in items %}
+<h2>Edzés #{{ item.session_id }} · {{ item.old_date|date:'Y. m. d.' }}</h2>
+{% if item.status != 'approved' %}
+<p>Javaslat: {{ item.get_kind_display }}{% if item.new_date %} · {{ item.new_date|date:'Y. m. d.' }}{% endif %}</p>
+{% elif item.kind == 'move_rest' %}
+<p>Az eredeti edzés időpontja változatlan maradt.</p>
+<p>{% if item.created_session_id %}Folytatás #{{ item.created_session_id }}{% else %}Folytatás azonosítója nem ismert{% endif %} · {{ item.new_date|date:'Y. m. d.' }} ·
+{% if item.moved_sets != None %}{{ item.moved_sets }} sorozat{% else %}A sorozatok száma nem ismert{% endif %}</p>
+{% elif item.kind == 'skip' %}<p>Kihagyva</p>
+{% else %}<p>Áthelyezve erre a napra: {{ item.new_date|date:'Y. m. d.' }}</p>{% endif %}
+{% endfor %}
+</section>
+{% endblock %}

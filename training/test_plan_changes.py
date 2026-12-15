@@ -1,5 +1,6 @@
 import uuid
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -180,13 +181,171 @@ class PartialAndBatchTests(TestCase):
     def setUp(self):
         self.client.force_login(self.coach)
 
+    def partial_proposal(self):
+        SetLog.objects.create(planned_set=self.sets[0], reps=5, weight_kg=100)
+        change = plan_changes.propose(self.coach, self.days[0], "move_rest", TODAY + timedelta(days=2))
+        self.detail = reverse("plan-change", args=[change.pk])
+        self.action = reverse("plan-change-review", args=[change.pk, "approve"])
+        self.page = self.client.get(self.detail)
+        self.proof = self.page.context.get("proof", "")
+        return change
+
+    def test_partial_log_after_review_requires_fresh_approval(self):
+        change = self.partial_proposal()
+        self.assertContains(self.page, "2 átkerül")
+        self.client.post(reverse("log-set", args=[self.sets[1].pk]), {
+            "submission_id": str(uuid.uuid4()), "reps": 5, "weight_kg": "100"})
+        with self.assertLogs("coaching.events", level="INFO") as events:
+            page = self.client.post(self.action, {"proof": self.proof}, follow=True)
+        self.assertEqual([r.getMessage() for r in events.records],
+                         [f"event=plan_change.review_required change={change.pk} plan={self.plan.pk}"])
+        change.refresh_from_db()
+        self.plan.refresh_from_db()
+        self.assertEqual((change.status, self.plan.version, change.reviewed_at), ("proposed", 1, None))
+        self.assertEqual(self.plan.sessions.count(), 3)
+        self.assertContains(page, "1 átkerül")
+        self.assertContains(page, "Ellenőrizd újra")
+        self.client.post(self.action, {"proof": page.context["proof"]})
+        change.refresh_from_db()
+        self.assertEqual((change.result_version, change.moved_sets), (2, 1))
+        self.assertEqual(change.created_session.sets.get(), self.sets[2])
+        self.assertEqual(SetLog.objects.filter(planned_set__session=self.days[0]).count(), 2)
+
+    def test_closed_history_reports_one_real_continuation(self):
+        change = self.partial_proposal()
+        self.client.post(self.action, {"proof": self.proof})
+        change.refresh_from_db()
+        self.assertEqual(change.moved_sets, 2)
+        self.assertContains(self.client.get(reverse("plan", args=[self.plan.pk])), self.detail)
+        for later in (False, True):
+            if later:
+                plan_changes.approve(self.coach, plan_changes.propose(self.coach, change.created_session,
+                    "move", TODAY + timedelta(days=8)))
+                SetLog.objects.create(planned_set=self.sets[1], reps=5, weight_kg=100)
+            page = self.client.get(self.detail)
+            self.assertNotContains(page, "ugyanerre a napra")
+            self.assertNotContains(page, "0 átkerül")
+            self.assertContains(page, f"Folytatás #{change.created_session_id}", count=1)
+            self.assertContains(page, "2 sorozat")
+            self.assertContains(page, change.new_date.strftime("%Y. %m. %d."))
+            self.assertNotContains(page, self.action)
+            self.assertEqual(self.plan.sessions.count(), 4)
+        PlanChange.objects.filter(pk=change.pk).update(moved_sets=None, created_session=None)
+        self.assertContains(self.client.get(self.detail), "A sorozatok száma nem ismert")
+
+    def test_unseen_set_and_changed_prescription_block_approval(self):
+        change = self.partial_proposal()
+        self.assertContains(self.page, f'name="proof" value="{self.proof}"')
+        self.client.post(reverse("set-create", args=[self.days[0].pk]),
+            {"exercise": "Guggolás", "reps": 3, "weight_kg": 100})
+        page = self.client.post(self.action, {"proof": self.proof}, follow=True)
+        self.assertContains(page, "3 átkerül")
+        for mutation in ("weight", "identity"):
+            proof = plan_changes.remaining_review(self.coach, change).proof
+            if mutation == "weight":
+                PlannedSet.objects.filter(pk=self.sets[2].pk).update(weight_kg=95)
+            else:
+                PlannedSet.objects.filter(pk=self.sets[2].pk).update(session=self.days[2])
+                PlannedSet.objects.create(session=self.days[0], exercise="Evezés", reps=5, weight_kg=95)
+            with self.assertRaises(plan_changes.ReviewRequired):
+                plan_changes.approve(self.coach, change, proof=proof)
+        change.refresh_from_db()
+        self.assertEqual((change.status, change.created_session_id), ("proposed", None))
+
+    def test_invalid_missing_misbound_and_unauthorised_review(self):
+        change = self.partial_proposal()
+        for proof in (None, "altered", self.proof + "x"):
+            with self.assertRaises(plan_changes.ReviewRequired):
+                plan_changes.approve(self.coach, change, proof=proof)
+        self.assertRedirects(self.client.post(self.action), self.detail)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(self.action, {"proof": self.proof}).status_code, 404)
+        with self.assertRaises(PermissionError):
+            plan_changes.approve(self.other, change, proof=self.proof)
+        with self.assertRaises(PermissionError):
+            plan_changes.add_set(self.other, self.days[0], PlannedSet())
+        with self.assertRaises(PermissionError):
+            plan_changes.record_set(self.other, self.sets[2], {}, self.days[0].pk)
+        plan_changes.reject(self.coach, change)
+        replacement = plan_changes.propose(self.coach, self.days[0], "move_rest", change.new_date)
+        with self.assertRaises(plan_changes.ReviewRequired):
+            plan_changes.approve(self.coach, replacement, proof=self.proof)
+
+    def test_unrelated_change_replay_and_stale_logging_form(self):
+        self.partial_proposal()
+        url = reverse("log-set", args=[self.sets[2].pk])
+        self.assertContains(self.client.get(url), 'name="expected_session"')
+        plan_changes.approve(self.coach, plan_changes.propose(self.coach, self.days[1], "skip"))
+        with self.assertRaises(plan_changes.PlanChangeError):
+            plan_changes.add_set(self.coach, self.days[1], PlannedSet())
+        for _ in range(2):
+            self.client.post(self.action, {"proof": self.proof})
+        self.plan.refresh_from_db()
+        self.assertEqual((self.plan.version, self.plan.sessions.count()), (3, 4))
+        res = self.client.post(url, {"submission_id": str(uuid.uuid4()), "reps": 5,
+            "expected_session": self.days[0].pk, "weight_kg": 100})
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(SetLog.objects.count(), 1)
+
+    def test_set_creation_conflict_does_not_save_or_report_success(self):
+        with patch.object(plan_changes, "add_set", side_effect=plan_changes.PlanChangeError("Kihagyva")):
+            response = self.client.post(reverse("set-create", args=[self.days[0].pk]),
+                {"exercise": "Guggolás", "reps": 5, "weight_kg": 100})
+        self.assertContains(response, "Kihagyva", status_code=409)
+        self.assertEqual(self.days[0].sets.count(), 3)
+
+    def test_short_transfer_rolls_back(self):
+        change = self.partial_proposal()
+        with patch("django.db.models.query.QuerySet.update", return_value=0), self.assertRaises(plan_changes.ReviewRequired):
+            plan_changes.approve(self.coach, change, proof=self.proof)
+        self.plan.refresh_from_db()
+        change.refresh_from_db()
+        self.assertEqual((self.plan.version, self.plan.sessions.count(), change.status), (1, 3, "proposed"))
+        self.assertEqual(self.days[0].sets.count(), 3)
+
+    def test_history_batch_is_plan_scoped_and_closed_decisions_never_preview(self):
+        batch = plan_changes.propose_batch(self.coach, self.plan, [
+            (self.days[0], TODAY + timedelta(days=2)), (self.days[1], TODAY + timedelta(days=4))])
+        alien = TrainingPlan.objects.create(athlete=Athlete.objects.create(coach=self.other, name="X"), title="Y")
+        other_day = TrainingSession.objects.create(plan=alien, title="Z", scheduled_date=TODAY)
+        other = plan_changes.propose(self.other, other_day, "skip")
+        PlanChange.objects.filter(pk=other.pk).update(batch=batch[0].batch)
+        plan_changes.approve(self.coach, batch[0])
+        first_date = batch[0].new_date
+        self.days[0].refresh_from_db()
+        plan_changes.approve(self.coach, plan_changes.propose(self.coach, self.days[0], "move", TODAY))
+        other.refresh_from_db()
+        self.assertEqual(other.status, "proposed")
+        with patch.object(plan_changes, "preview", side_effect=AssertionError):
+            for entry in batch:
+                page = self.client.get(reverse("plan-change", args=[entry.pk]))
+                self.assertEqual(len(page.context["items"]), 2)
+                self.assertContains(page, first_date.strftime("%Y. %m. %d."))
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(reverse("plan-change", args=[batch[0].pk])).status_code, 404)
+
+    def test_skip_rejected_and_stale_outcomes(self):
+        for day, expected in zip(self.days, ("rejected", "approved", "stale"), strict=True):
+            change = plan_changes.propose(self.coach, day, "skip")
+            if expected == "rejected":
+                plan_changes.reject(self.coach, change)
+            elif expected == "approved":
+                plan_changes.approve(self.coach, change)
+            else:
+                TrainingSession.objects.filter(pk=day.pk).update(changed_in_version=88)
+                with self.assertRaises(plan_changes.PlanChangeError):
+                    plan_changes.approve(self.coach, change)
+            page = self.client.get(reverse("plan-change", args=[change.pk]))
+            self.assertContains(page, "Kihagyva" if expected == "approved" else "nem lépett életbe")
+            self.assertNotContains(page, "Előtte / utána")
+
     def test_move_rest_keeps_logged_sets_and_creates_continuation(self):
         SetLog.objects.create(planned_set=self.sets[0], reps=5, weight_kg=100)
         new_date = TODAY + timedelta(days=2)
         change = plan_changes.propose(self.coach, self.days[0], "move_rest", new_date, "Elfogyott az idő")
         rows = plan_changes.preview(change)
         self.assertTrue(any(row.is_new and row.after == new_date for row in rows))
-        plan_changes.approve(self.coach, change)
+        plan_changes.approve(self.coach, change, proof=plan_changes.remaining_review(self.coach, change).proof)
         change.refresh_from_db()
         continuation = change.created_session
         self.assertEqual((change.moved_sets, continuation.scheduled_date), (2, new_date))
@@ -205,12 +364,11 @@ class PartialAndBatchTests(TestCase):
             plan_changes.propose(self.coach, self.days[0], "move_rest", TODAY + timedelta(days=2))
 
     def test_move_rest_goes_stale_when_everything_gets_logged(self):
-        SetLog.objects.create(planned_set=self.sets[0], reps=5, weight_kg=100)
-        change = plan_changes.propose(self.coach, self.days[0], "move_rest", TODAY + timedelta(days=2))
+        change = self.partial_proposal()
         for item in self.sets[1:]:
             SetLog.objects.create(planned_set=item, reps=5, weight_kg=100)
         with self.assertRaises(plan_changes.PlanChangeError):
-            plan_changes.approve(self.coach, change)
+            plan_changes.approve(self.coach, change, proof=self.proof)
         change.refresh_from_db()
         self.assertEqual((change.status, change.created_session), (ChangeStatus.STALE, None))
 

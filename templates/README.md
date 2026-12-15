@@ -1,6 +1,8 @@
 # User interface and forms
 
-[Project overview](../README.md) · Updated: 17 October 2026
+[Project overview](../README.md) · Updated: 13 December 2026
+
+This module serves the Hungarian journal. Its review and history pages share the same access checks.
 
 ## Responsibility
 
@@ -18,7 +20,8 @@ The HTML screens served by Django. Input validation and data isolation are the b
 | [training/athlete.html](training/athlete.html) | One athlete: memory button, plan list with session count, version and pending changes, CSV links |
 | [training/plan.html](training/plan.html) | Dated session list with logged/total or status tags, version number, reschedule button, pending changes (a batch listed once), change history |
 | [training/session.html](training/session.html) | Table of prescribed vs actual sets (kg × reps, RPE) with a log button per row, logged count, move/skip buttons or the remaining-sets button for a partial session, skipped notice |
-| [training/plan_change.html](training/plan_change.html) | One change or a whole batch: before/after table with notes (kept/moved sets, new continuation session), same-day conflict, approve/reject |
+| [training/change_history.html](training/change_history.html) | Read-only closed decisions from stored outcomes, with no pending controls or simulated continuations |
+| [training/plan_change.html](training/plan_change.html) | Pending review with a signed set list for partial moves and a before/after table with notes (kept/moved sets, new continuation session), same-day conflict, approve/reject |
 | [training/form.html](training/form.html) | Shared data entry form; views can set the back link, an intro line and the submit label (also used for the reschedule form, one date per session) |
 | [training/transfer.html](training/transfer.html) | CSV / Google Sheets structural preview |
 | [memory/athlete_memory.html](memory/athlete_memory.html) | Athlete memory: pending AI proposals, active entries by category, new entry form, resolved history |

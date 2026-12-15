@@ -2,5 +2,7 @@
 {% block content %}
 <a class="back" href="{{ back_url|default:'/' }}">← {{ back_label|default:'Sportolók' }}</a>
 <div class="page-head"><div><h1>{{ title }}</h1>{% if intro %}<p>{{ intro }}</p>{% endif %}</div></div>
-<section class="panel narrow"><form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">{{ submit_label|default:'Mentés' }}</button></form></section>
+<section class="panel narrow"><form method="post">{% csrf_token %}
+{% if expected_session %}<input type="hidden" name="expected_session" value="{{ expected_session }}">{% endif %}
+{{ form.as_p }}<button type="submit">{{ submit_label|default:'Mentés' }}</button></form></section>
 {% endblock %}

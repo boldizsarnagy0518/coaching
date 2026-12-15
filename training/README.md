@@ -1,6 +1,6 @@
 # Athletes, plans and training log
 
-[Project overview](../README.md) · Updated: 17 October 2026
+[Project overview](../README.md) · Updated: 13 December 2026
 
 ## Responsibility
 
@@ -21,6 +21,12 @@ The athlete → plan → session → prescribed set → actual performance workf
 | Athlete page | Link to the athlete memory with active and pending counts | The memory itself lives in the [memory module](../memory/README.md) |
 
 Main files: [models.py](models.py) data, [forms.py](forms.py) input, [views.py](views.py) workflow and permissions, [urls.py](urls.py) routes, [transfers.py](transfers.py) CSV reading and restricted download, [plan_changes.py](plan_changes.py) change rules and versioning, [tests.py](tests.py), [test_transfers.py](test_transfers.py) and [test_plan_changes.py](test_plan_changes.py) checks.
+
+## December reliability changes
+
+Closed changes use the dates, status, result version, continuation ID and moved count recorded with each decision. They never project current sessions through the pending preview. Unavailable history stays unknown.
+
+A remaining-set review now displays each prescription and whether it moves. The service signs a digest of those exact IDs, values and logging states bound to the proposal and coach. Submit the proof returned by `remaining_review` with `approve`. Missing or changed evidence requires a fresh review while still eligible. An ineligible session closes as stale. Other sessions can still change. Plan-first transactions recheck set creation and logging alongside approvals, and an unexpected transfer count rolls back the operation. See the [regression notes](../docs/plan-change-regressions.md).
 
 ## Data relations
 
@@ -57,13 +63,13 @@ The ranges 1–100 target reps, 0–100 actual reps and 1–10 RPE are **input l
 
 ## Verification
 
-Run `uv run python manage.py test training` from the project root. The module's three test files contain 55 tests in total:
+Run `uv run python manage.py test training` from the project root. The module's three test files contain 64 tests in total:
 
 - [tests.py](tests.py), 16 tests: the `--weeks` demo option, the full creation path, blocking another coach's access, resubmission, conflicts, invalid values, optional RPE, partial logging, CSRF, HTML escaping, repeatable demo data with ASCII-only output, and the demo coach command.
 - [test_transfers.py](test_transfers.py), 12 tests: CSV export and preview, URL and redirect restrictions, access control, and that the preview page shows no error on first load.
-- [test_plan_changes.py](test_plan_changes.py), 27 tests: a session only once per batch, a date for every AI reschedule move, form back links and no new sets on a skipped session, per-session staleness (other sessions changing keeps a proposal valid, its own session changing makes it stale, batches), list ordering after changes (annotated querysets ignore Meta.ordering), dashboard and athlete-page counts that treat a batch as one item, remaining-sets moves (result, rules, staleness, session-page button), batches (one version, all-or-nothing staleness, rules, reject, view and plan listing, AI tool), the change form's link back to the session, move and skip with versioning, stale proposals, logged sessions, input rules, same-day conflict in the preview, the full view flow, access isolation and the AI proposal tool.
+- [test_plan_changes.py](test_plan_changes.py), 36 tests, including approval drift, rollback, scoped historical outcomes, replay, permissions and fresh review. Other cases include a session only once per batch, a date for every AI reschedule move, form back links and no new sets on a skipped session, per-session staleness (other sessions changing keeps a proposal valid, its own session changing makes it stale, batches), list ordering after changes (annotated querysets ignore Meta.ordering), dashboard and athlete-page counts that treat a batch as one item, remaining-sets moves (result, rules, staleness, session-page button), batches (one version, all-or-nothing staleness, rules, reject, view and plan listing, AI tool), the change form's link back to the session, move and skip with versioning, stale proposals, logged sessions, input rules, same-day conflict in the preview, the full view flow, access isolation and the AI proposal tool.
 
-Last local result: 55/55 passed (93/93 in the full suite including the [memory](../memory/README.md) and [operations](../ops/README.md) modules).
+All 64 training tests passed locally. The [project checks](../.github/workflows/README.md) cover the full suite.
 
 ## Next step
 

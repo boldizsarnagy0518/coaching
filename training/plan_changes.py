@@ -10,16 +10,29 @@ Rules:
   sessions was changed by another approved change since then (other sessions may change freely);
 - applying a change increments the plan version and keeps the before/after values on the record.
 """
+import hashlib
+import json
 import uuid
 from dataclasses import dataclass, field
 
+from django.core import signing
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
 from coaching.observability import log_event
 
-from .models import ChangeKind, ChangeSource, ChangeStatus, PlanChange, SessionStatus, TrainingPlan, TrainingSession
+from .models import (
+    ChangeKind,
+    ChangeSource,
+    ChangeStatus,
+    PlanChange,
+    PlannedSet,
+    SessionStatus,
+    SetLog,
+    TrainingPlan,
+    TrainingSession,
+)
 
 MAX_PENDING_CHANGES = 10
 MAX_BATCH_SIZE = 20
@@ -28,6 +41,71 @@ MIN_AI_REASON = 12
 
 class PlanChangeError(ValueError):
     """Raised when a change breaks a rule; the message is user-facing (Hungarian)."""
+
+
+class ReviewRequired(PlanChangeError):
+    """A still-open proposal requires a new explicit review."""
+
+
+@dataclass(frozen=True)
+class RemainingReview:
+    sets: tuple
+    digest: str
+    proof: str
+
+    @property
+    def moving(self):
+        return [s.pk for s in self.sets if not s.logged]
+
+
+def remaining_review(coach, change):
+    """Use one set of rows for the visible list, counts and signed state."""
+    _review(coach, change)
+    session = change.session
+    sets = tuple(session.sets.annotate(logged=Count("performance")).order_by("pk"))
+    state = [
+        change.plan_id, change.base_version, change.kind, change.old_date, change.new_date,
+        session.pk, session.scheduled_date, session.status,
+        [(s.pk, s.exercise, s.reps, s.weight_kg, s.logged) for s in sets],
+    ]
+    digest = hashlib.sha256(json.dumps(state, default=str).encode()).hexdigest()
+    proof = signing.dumps([coach.pk, change.pk, digest], salt="training.move_rest")
+    return RemainingReview(sets, digest, proof)
+
+
+def _check_proof(coach, change, proof):
+    try:
+        owner, proposal, digest = signing.loads(proof or "", salt="training.move_rest")
+        if (owner, proposal) == (coach.pk, change.pk):
+            return digest
+    except signing.BadSignature:
+        pass
+    raise ReviewRequired("A jóváhagyási nézet érvénytelen. Ellenőrizd újra a sorozatokat.")
+
+
+def _writable_session(coach, session):
+    plan = TrainingPlan.objects.select_for_update().get(pk=session.plan_id)
+    if plan.athlete.coach_id != coach.pk:
+        raise PermissionError("Session does not belong to this coach.")
+    current = plan.sessions.get(pk=session.pk)
+    if current.status == SessionStatus.SKIPPED:
+        raise PlanChangeError("Ez az edzés már ki van hagyva.")
+    return current
+
+
+@transaction.atomic
+def add_set(coach, session, item):
+    item.session = _writable_session(coach, session)
+    item.save(force_insert=True)
+    log_event("planned_set.created", session=session.pk, set=item.pk)
+
+
+@transaction.atomic
+def record_set(coach, item, data, expected_session):
+    session = _writable_session(coach, item.session)
+    if str(session.pk) != str(expected_session) or not PlannedSet.objects.filter(pk=item.pk, session=session).exists():
+        raise PlanChangeError("A sorozat másik edzéshez került. Nyisd meg újra a naplózáshoz.")
+    SetLog.objects.create(planned_set=item, **data)
 
 
 @dataclass(frozen=True)
@@ -136,10 +214,10 @@ def group(change):
     """The change itself, or every change of its batch."""
     if change.batch is None:
         return [change]
-    return list(PlanChange.objects.filter(batch=change.batch).select_related("session").order_by("old_date", "pk"))
+    return list(change.plan.changes.filter(batch=change.batch).select_related("session").order_by("old_date", "pk"))
 
 
-def preview(change):
+def preview(change, remaining=None):
     """Before/after rows for every session of the plan, with same-day conflicts flagged."""
     items = {item.session_id: item for item in group(change)}
     sessions = list(change.plan.sessions.annotate(
@@ -151,6 +229,9 @@ def preview(change):
         skipped_after = session.status == SessionStatus.SKIPPED or bool(item and item.kind == ChangeKind.SKIP)
         note = ""
         if item and item.kind == ChangeKind.MOVE_REST:
+            if remaining is not None:
+                session.total = len(remaining.sets)
+                session.logged = session.total - len(remaining.moving)
             note = f"{session.logged} naplózott sorozat marad, {session.total - session.logged} átkerül"
         rows.append(PreviewRow(session, session.scheduled_date, after, skipped_after, changed=bool(item),
             same_day_conflict=False, note=note))
@@ -176,12 +257,13 @@ def _review(coach, change):
         raise PlanChangeError("Ez a módosítás már le van zárva.")
 
 
-def approve(coach, change):
-    """Apply the change (or its whole batch) if the plan has not changed since the proposal.
-
-    Otherwise every item is marked stale and nothing is applied.
-    """
-    error = _apply(coach, change)
+def approve(coach, change, *, proof=None):
+    """Revalidate the affected sessions and require the exact reviewed remainder."""
+    try:
+        error = _apply(coach, change, proof)
+    except ReviewRequired:
+        log_event("plan_change.review_required", change=change.pk, plan=change.plan_id)
+        raise
     if error:
         raise PlanChangeError(error)
     return change
@@ -208,11 +290,13 @@ def is_outdated(change):
 
 
 @transaction.atomic
-def _apply(coach, change):
+def _apply(coach, change, proof):
     # Returns an error message instead of raising, so the stale status is committed.
     plan = TrainingPlan.objects.select_for_update().get(pk=change.plan_id)
     change.refresh_from_db()
     _review(coach, change)
+    if change.kind == ChangeKind.MOVE_REST:
+        digest = _check_proof(coach, change, proof)
     items = group(change)
     error = None
     if changed_sessions(items):
@@ -228,6 +312,10 @@ def _apply(coach, change):
         log_event("plan_change.stale", change=change.pk, plan=plan.pk, size=len(items),
             base_version=change.base_version, plan_version=plan.version)
         return error
+    if change.kind == ChangeKind.MOVE_REST:
+        remaining = remaining_review(coach, change)
+        if digest != remaining.digest:
+            raise ReviewRequired("A sorozatok megváltoztak. Ellenőrizd újra az áthelyezést.")
     plan.version += 1
     plan.save(update_fields=["version"])
     for item in items:
@@ -244,7 +332,9 @@ def _apply(coach, change):
             session.save(update_fields=["changed_in_version"])
             continuation = TrainingSession.objects.create(plan=plan, title=_continuation_title(session),
                 scheduled_date=item.new_date, changed_in_version=plan.version)
-            moved = session.sets.filter(performance__isnull=True).update(session=continuation)
+            moved = session.sets.filter(pk__in=remaining.moving, performance__isnull=True).update(session=continuation)
+            if moved != len(remaining.moving):
+                raise ReviewRequired("A sorozatok megváltoztak. Ellenőrizd újra az áthelyezést.")
             extra = {"created_session": continuation, "moved_sets": moved}
         _close([item], coach, ChangeStatus.APPROVED, result_version=plan.version, **extra)
     log_event("plan_change.approved", change=change.pk, plan=plan.pk, size=len(items), version=plan.version)
@@ -253,6 +343,7 @@ def _apply(coach, change):
 
 @transaction.atomic
 def reject(coach, change):
+    TrainingPlan.objects.select_for_update().get(pk=change.plan_id)
     change.refresh_from_db()
     _review(coach, change)
     items = group(change)

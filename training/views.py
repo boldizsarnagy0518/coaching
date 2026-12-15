@@ -3,7 +3,7 @@ import uuid
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -209,8 +209,10 @@ def set_create(request, pk):
     form = PlannedSetForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)
-        item.session = session
-        item.save()
+        try:
+            plan_changes.add_set(request.user, session, item)
+        except plan_changes.PlanChangeError as exc:
+            return conflict(request, str(exc), session.pk)
         return redirect("session", pk=session.pk)
     return render(request, "training/form.html", {"form": form, "title": f"Előírt sorozat · {session.title}",
         "back_url": reverse("session", args=[session.pk]), "back_label": session.title})
@@ -227,9 +229,10 @@ def log_set(request, pk):
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         try:
-            with transaction.atomic():
-                SetLog.objects.create(planned_set=item, submission_id=data["submission_id"],
-                    reps=data["reps"], weight_kg=data["weight_kg"], rpe=data["rpe"])
+            plan_changes.record_set(request.user, item, data, request.POST.get("expected_session", item.session_id))
+        except plan_changes.PlanChangeError as exc:
+            log_event("set_log.refused", set=item.pk)
+            return conflict(request, str(exc), item.session_id)
         except IntegrityError:
             existing = SetLog.objects.filter(planned_set=item).first()
             if not existing or any(getattr(existing, key) != data[key] for key in ["submission_id", "reps", "weight_kg", "rpe"]):
@@ -242,6 +245,7 @@ def log_set(request, pk):
         messages.success(request, "A sorozat mentve. Az előírt terv változatlan.")
         return redirect("session", pk=item.session_id)
     return render(request, "training/form.html", {"form": form, "title": f"Teljesítés · {item.exercise}",
+        "expected_session": request.POST.get("expected_session", item.session_id),
         "back_url": reverse("session", args=[item.session_id]), "back_label": "Vissza az edzéshez"})
 
 
@@ -270,9 +274,15 @@ def change_detail(request, pk):
     change = get_object_or_404(PlanChange.objects.select_related("plan__athlete", "session"), pk=pk,
         plan__athlete__coach=request.user)
     items = plan_changes.group(change)
-    return render(request, "training/plan_change.html", {"change": change, "items": items,
-        "rows": plan_changes.preview(change),
-        "outdated": plan_changes.is_outdated(change)})
+    context = {"change": change, "items": items}
+    if change.status != ChangeStatus.PROPOSED:
+        return render(request, "training/change_history.html", context)
+    remaining = None
+    if change.kind == ChangeKind.MOVE_REST:
+        remaining = plan_changes.remaining_review(request.user, change)
+        context.update(proof=remaining.proof, reviewed_sets=remaining.sets)
+    context.update(rows=plan_changes.preview(change, remaining), outdated=plan_changes.is_outdated(change))
+    return render(request, "training/plan_change.html", context)
 
 
 @login_required
@@ -286,7 +296,10 @@ def change_review(request, pk, action):
         plan__athlete__coach=request.user)
     handler, success = handlers[action]
     try:
-        handler(request.user, change)
+        handler(request.user, change, **({"proof": request.POST.get("proof")} if action == "approve" else {}))
+    except plan_changes.ReviewRequired as exc:
+        messages.warning(request, str(exc))
+        return redirect("plan-change", pk=change.pk)
     except plan_changes.PlanChangeError as exc:
         messages.error(request, str(exc))
     else:
