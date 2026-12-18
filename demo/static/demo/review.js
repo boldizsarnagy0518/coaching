@@ -238,6 +238,7 @@ function showRules() {
 }
 function showSheet() {
     modal("Google Sheets CSV", `<p class="quiet">Simulated Sheets workflow · No account connection</p>
+        <p>Only edits to the synthetic sample below are supported. Keep your own training sheets private.</p>
         <ol><li>Download the synthetic template. Open it in Sheets and name the tab <b>Training</b>.</li>
         <li>Keep columns A–G and all rows in order. Keep dates in YYYY-MM-DD format. Change H (target RPE), I (status), or J–L (reps, kg, RPE). Use decimal points.</li>
         <li>Use <b>done</b> with reps and kg, or <b>unfinished</b> with no actuals. Leave I–L blank for unknown. Use <b>missed</b> or <b>skipped</b> across an entire session.</li>

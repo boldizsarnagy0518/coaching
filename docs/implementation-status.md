@@ -1,10 +1,12 @@
 # Implementation status
 
-[Project overview](../README.md) · [Documentation conventions](README.md) · Updated 15 December 2026
+[Project overview](../README.md) · [Documentation conventions](README.md) · Updated 18 December 2026
 
 ## English demonstration
 
 [Setline](../demo/README.md) runs in the browser with eight weeks of synthetic training. The [static export](../demo/EXPORT.md) and Django `/demo/` route share the same template, fixture and calculation code. CSV changes and review marks live only in the open tab. [Visual walkthrough](visual-review.md).
+
+The exporter builds `dist/setline`. [Netlify configuration](../netlify.toml) limits publishing to that directory. The CSV reader accepts edits to the synthetic template only. There is no live Google Sheets connection. The queue puts flagged lifters first in sheet order. Coach-configurable prioritisation by severity remains a [proposal](../demo/README.md#next-steps).
 
 ## Hungarian journal
 
@@ -43,7 +45,7 @@ Restore command with a safety copy and a recorded restore drill; a backup schedu
 
 A "training logbook" look chosen to avoid generic AI-generated UI patterns: paper-and-ink colours with one signal colour for pending items, condensed headings, tabular figures, lists and a real set table instead of card grids, concrete wording, light and dark mode. The dashboard now shows how many changes and memory proposals wait per athlete. [State and decisions](../static/README.md).
 
-**Verification:** 110 Django tests passed with 96% coverage including branches, alongside nine JavaScript tests. Ruff, Django checks and the migration check passed. The English demo was inspected in a browser including phone viewports. The earlier multi-process check and manual stdio MCP smoke test were not repeated in this phase. Journal downloads use a simulated response in tests. An independent trial with a coach remains open.
+**Verification** covered 113 passing Django tests with 97% coverage including branches, alongside nine passing JavaScript tests. Ruff, Django checks and the migration check passed. The English demo was inspected in a browser including phone viewports. The earlier multi-process check and manual stdio MCP smoke test were not repeated in this phase. Journal downloads use a simulated response in tests. An independent trial with a coach remains open.
 
 ## Current limits
 

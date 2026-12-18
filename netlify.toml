@@ -1,0 +1,16 @@
+[build]
+  command = "python -m pip install uv==0.8.14 && uv run --locked --no-dev python manage.py test demo && node --test demo/metrics.test.mjs && uv run --locked --no-dev python -m demo.export"
+  publish = "dist/setline"
+
+[build.environment]
+  PYTHON_VERSION = "3.12"
+  NODE_VERSION = "24"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"

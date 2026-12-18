@@ -1,39 +1,37 @@
-# Standalone Setline preview
+# Publish the standalone Setline demo
 
-[Demo guide](README.md) · 15 December 2026
+[Demo guide](README.md) · [Build settings](../netlify.toml) · Updated 18 December 2026
 
-Use the following commands at the repository root with the locked project dependencies installed.
+## Build from a clean checkout
 
-```powershell
-uv sync --locked
-uv run python -m demo.export
-uv run python -m http.server 8894 --bind 127.0.0.1 --directory .local/setline-static
+Use Python 3.12 and uv 0.8.14 at the repository root. This single command installs the locked runtime dependencies into a local environment and writes the site to **`dist/setline`**. The first run may download packages.
+
+```sh
+uv run --locked --no-dev python -m demo.export
 ```
 
-Open [the static preview](http://127.0.0.1:8894/). Use HTTP so the browser can load the JavaScript modules. The Django server can stay stopped. Ctrl+C ends the local file server.
+For local review, run `uv run --locked --no-dev python -m http.server 8894 --bind 127.0.0.1 --directory dist/setline` and open [the preview](http://127.0.0.1:8894/). Use HTTP for ES modules. Stop with Ctrl+C. This server does not emulate Netlify response headers.
 
-## What goes into the build
+The [exporter](export.py) renders the demo template with a standalone Django template engine and the deterministic [fixture](dataset.py). It does not initialise the journal, access its database or collect project-wide assets. The output contains **13 files**.
 
-[The exporter](export.py) uses a standalone Django template engine at build time. It reads the public demo template and generates the synthetic CSV in memory. It does not initialise the project settings, ORM or private application. Relative asset URLs also work in a subdirectory served with a trailing slash.
+- `index.html` includes the synthetic CSV. `robots.txt` permits indexing. `preview.png` is a copy of the [synthetic dashboard](../docs/screenshots/setline/weekly-dark.png).
+- `static/demo/` contains the icon, stylesheet, three JavaScript modules, three WOFF2 fonts and their two licences. Each filename is listed explicitly.
 
-The output contains `index.html`, the five explicitly named assets under `static/demo/` and any local WOFF or WOFF2 fonts with their OFL or LICENSE text files. Extend `ASSETS` when adding a new JavaScript module, stylesheet or image. Both previews use the same calculations and browser-local CSV processing. The static build requires no backend, shared storage, authentication or secrets at runtime.
+Only publish `dist/setline`. Never serve a parent folder. Unexpected contents, linked destinations and unrelated pages stop the export. For diagnosis, use `--output` with a new empty directory. Edit the source and rebuild. The static files need no server-side code, Node, Python, secrets, database, Google account or login at runtime.
 
-Rebuild after changing source files. The command stages files before updating its dedicated output directory. Unexpected contents, linked destinations and unrelated pages cause it to stop. Use `--output` with a fresh directory if the previous output has unrelated or obsolete files.
+## Connect the GitHub repository
 
-**Only serve the generated directory.** Its parent can contain private development state. A future host may log HTTP requests independently of the application. Review its settings before publishing. No public deployment is part of this command.
+1. On a Netlify Free team, import [coaching](https://github.com/boldizsarnagy0518/coaching) from GitHub with access limited to this repository. Select `main` for production. Use the repository root as the base, the free Netlify subdomain and the checked-in [configuration](../netlify.toml). Confirm the publish directory is exactly `dist/setline` before the first build.
+2. The Netlify command installs pinned uv, runs `python manage.py test demo` in the locked environment and `node --test demo/metrics.test.mjs`, then builds the site only on success. [GitHub Actions](../.github/workflows/README.md) independently checks the full project. Netlify does not wait for Actions.
+3. Netlify supplies the [production URL](https://docs.netlify.com/build/configure-builds/environment-variables/) for canonical and social links. Preview deploys use that same origin. A local build omits these absolute links. To reproduce a hosted build elsewhere, append `--site-url` and the real HTTPS site root. Rebuild after a hostname change.
+4. Keep server functions, extensions, injected scripts, analytics and form handling out of the site. No app environment secrets are required. The content security policy limits scripts to this origin and blocks fetch, form posts and framing. A static host may still record normal HTTP requests.
 
-## Check the boundary
+## Release and rollback
 
-Run `uv run python manage.py test demo.test_export`. Tests compare the rendered page, embedded CSV and static assets with the Django version, check repeat builds, and exercise refusal of unrelated files, unexpected assets and redirected paths. The tests use no database.
+- **Update.** Run the [local checks](../README.md#verification) and inspect the export before merging into `main`. With Git publishing enabled, the push triggers an independent Netlify build. Check the commit SHA and status in both Actions and Netlify. Check the primary HTTPS URL in a fresh browser session.
+- **Verify.** Inspect the canonical URL, sharing image, favicon and response headers. Check both themes, phone and desktop layouts, filters, keyboard navigation, chart points and source rows. Try an invalid file and the [sample CSV edit](README.md#spreadsheet-contract). Confirm there is no upload, reset and refresh restore the fixture, and a second session is unchanged. Check for console errors, cookies, unexpected origins and journal routes. Unknown paths such as `/admin/` should return 404.
+- **Rollback.** In Netlify **Deploys**, select a retained successful production build and choose **Publish Deploy**. Lock publishing to prevent an automatic replacement. Verify the restored URL. Revert the faulty change in a new Git commit or fix it, check the replacement build and unlock publishing when ready. [Netlify deploy management](https://docs.netlify.com/deploy/manage-deploys/manage-deploys-overview/) describes these controls. No history rewrite is needed.
 
-## Static deployment instructions
+## Free plan budget
 
-These are instructions for a future, separately authorised deployment. The GitHub workflow only runs tests.
-
-1. In a clean checkout, run the checks above. Build with `uv run python -m demo.export --output dist/setline`. This alternative output is useful on hosts that skip hidden folders. The default local build remains `.local/setline-static/`.
-2. Inspect the output. Expect `index.html`, the five demo assets, three WOFF2 fonts and two font licences. Serve it locally using the command above with `--directory dist/setline`. Confirm that the queue opens without Django and that the browser makes only same-origin asset requests.
-3. Use a separate static origin with no journal cookies, environment secrets, server functions, analytics or upload endpoints. Choose a prebuilt-folder upload with `dist/setline` as the site root. For a build runner use Python 3.12 and uv, install with `uv sync --locked`, run the export command in step 1 and set the publish directory to `dist/setline`. Do not serve the repository root or any parent of the export.
-4. Configure HTTPS and normal static file handling for HTML, ES modules, CSS, SVG and WOFF2. Serve unknown paths as 404. If using a subdirectory, ensure the entry URL ends in a slash. Check the host’s request logging and retention independently of the app.
-5. In separate browser sessions, check both themes, source rows, chart navigation and the local sample edit in [the CSV guide](README.md#spreadsheet-contract). Verify that import causes no upload, reset affects only the originating tab and requests for `/admin/` and `/accounts/login/` return 404. Retain the previous verified folder for rollback.
-
-The export is disposable. Keep edits in the shared template and assets, then rebuild.
+Netlify [permits commercial use](https://www.netlify.com/platform/) within the plan limits. The [credit-based Free plan](https://www.netlify.com/pricing/pro-vs-free/) has one concurrent build and 300 credits per month shared across team projects. Exhausting the cap pauses projects until the next cycle. [Current rates](https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/how-credits-work/) include 15 credits per successful production deploy, 20 per GB of bandwidth and 2 per 10,000 web requests. Failed deploys and republishing a prior production deploy cost no deployment credits. Check the team's actual plan and remaining usage before release. Legacy accounts can have different limits. Keep paid upgrades and automatic top-ups off.

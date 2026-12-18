@@ -1,6 +1,6 @@
 # Setline · weekly review
 
-[Project overview](../README.md) · Updated 15 December 2026 · [Visual walkthrough](../docs/visual-review.md) · [Synthetic spreadsheet](sample.csv)
+[Project overview](../README.md) · Updated 18 December 2026 · [Visual walkthrough](../docs/visual-review.md) · [Synthetic spreadsheet](sample.csv)
 
 ## Responsibility
 
@@ -12,7 +12,7 @@ Show how a coach using Google Sheets could turn a week's training rows into a li
 
 ## Local startup
 
-For a standalone review, use the [static export](EXPORT.md). Run `uv sync --locked` from the repository root, then build with `uv run python -m demo.export`. Serve the result with `uv run python -m http.server 8894 --bind 127.0.0.1 --directory .local/setline-static`. Only that directory belongs on a prospective static host.
+For a standalone review, use the [static export](EXPORT.md). Build from the repository root with `uv run --locked --no-dev python -m demo.export`. Serve the result with `uv run --locked --no-dev python -m http.server 8894 --bind 127.0.0.1 --directory dist/setline`. Only that directory belongs on the static host.
 
 ### Optional Django development preview
 
@@ -55,6 +55,7 @@ Open **/demo/**. No seed command or login is required. The database override iso
 - **Effort** is actual minus target rating of perceived exertion (RPE), on the same set. Flag an absolute difference ≥1 in either direction. Both values must exist. The metric counts affected sessions once. Each session shows a flagged set, favouring the active finding filter, or the largest observed absolute difference when no specific set is flagged. Ties follow sheet order. Open the source for every flag and all three sets. Signed bars use a shared half-span of the greater of 2 or the largest absolute deviation in the athlete’s week. RPE flags can overlap completion categories.
 - **Trend** compares first-set loads for the same athlete and lift with exactly three logged reps at RPE 8. No matching entry means a gap. The displayed change uses the first and last matching entries through the selected week. If the latest week is missing, the headline dates the last available match. The axis adapts to each series. Compare loads by value. It is descriptive, with no estimated max, injury judgement or programme recommendation.
 - **Review** flags an athlete once for any issue. Marking someone reviewed changes the pending list only. The sheet, flags and completion counts remain intact.
+- **Default order** puts athletes with a flag first and keeps spreadsheet order within each group. Sorting by flag count is a separate choice. Neither order measures severity.
 
 The fixed schedule makes omissions detectable and keeps every row traceable. It deliberately rules out general parsing, separate athlete workbooks, different calendars, open-week cutoffs and arbitrary CSV layouts. The journal's [transfer preview](../docs/data-transfer/README.md) is a separate, authenticated workflow. Its export lacks the fields and stable keys needed by this example. There is no persistent storage, live client data, billing, MCP change or Google OAuth.
 
@@ -71,10 +72,12 @@ uv run coverage report
 node --test demo/metrics.test.mjs
 ```
 
-The local run passed 110 Django tests with 96% coverage including branches, and nine JavaScript tests. Ruff and the Django checks passed with no migration changes. [Python tests](tests.py) cover fixture equality, stable keys, method restrictions, no database access and isolation from signed-in coaches. [JavaScript tests](metrics.test.mjs) cover counts, alert thresholds, missingness, trend eligibility, dates, source keys and valid and invalid CSV edits. Coverage reported by Python excludes browser JavaScript.
+The local run passed 113 Django tests with 97% coverage including branches, and nine JavaScript tests. Ruff and the Django checks passed with no migration changes. [Python tests](tests.py) cover fixture equality, stable keys, method restrictions, no database access and isolation from signed-in coaches. [Export tests](test_export.py) cover the publish directory, canonical origin, social image, exact file list and path checks. [JavaScript tests](metrics.test.mjs) cover counts, alert thresholds, missingness, trend eligibility, dates, source keys and valid and invalid CSV edits. Coverage reported by Python excludes browser JavaScript.
 
 Browser checks included the desktop and phone layouts, week and athlete changes, accents in search, filters, marking and reset, summary, chart drill-down, an invalid file and a corrected RPE value. See [the verification record](../docs/visual-review.md#browser-checks) for what was exercised. Responsive checks used browser viewport emulation. Physical devices remain untested. No real Sheets account, private connection or hosted instance was tested.
 
-## Next step
+## Next steps
 
 Repeat the [visual walkthrough](../docs/visual-review.md) on physical devices and test how reliably a reviewer can trace an unfamiliar flag.
+
+**Roadmap only.** Ask coaches which findings they would review first and why. Evaluate severity-based ordering with coach-configurable thresholds and tie-breaks against the current list. No severity score or custom prioritisation is implemented.

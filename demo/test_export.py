@@ -1,6 +1,7 @@
 """The standalone build shares Setline's public page and has no journal dependencies."""
 
 import json
+import os
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,6 +16,7 @@ from .dataset import sample_csv
 
 class StaticExportTests(SimpleTestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, {"NETLIFY": "false"}))
         self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
         self.output = self.root / "public"
 
@@ -24,6 +26,8 @@ class StaticExportTests(SimpleTestCase):
         html = index.read_text(encoding="utf-8")
         rendered = self.client.get(reverse("weekly-review")).content.decode("utf-8")
         self.assertEqual(html, rendered.replace('"/static/demo/', '"./static/demo/'))
+        self.assertNotIn("og:url", html)
+        self.assertEqual((self.output / "robots.txt").read_bytes(), b"User-agent: *\nAllow: /\n")
         data = re.search(r'<script id="fixture" type="application/json">(.*?)</script>', html)
         self.assertEqual(json.loads(data[1]), sample_csv())
         for name in export.ASSETS:
@@ -32,6 +36,32 @@ class StaticExportTests(SimpleTestCase):
         index.write_text(html + "<!-- previous export -->", encoding="utf-8")
         export.build(self.output)
         self.assertEqual(index.read_text(encoding="utf-8"), html)
+
+    def test_public_build_uses_production_url_and_one_synthetic_preview(self):
+        self.assertEqual(export.DEFAULT_OUTPUT, export.DEMO.parent / "dist" / "setline")
+        with patch.dict(os.environ, NETLIFY="true", URL="https://review.example.org", DEPLOY_URL="https://preview.example.org"):
+            export.build(self.output)
+        html = (self.output / "index.html").read_text(encoding="utf-8")
+        self.assertIn('rel="canonical" href="https://review.example.org/"', html)
+        self.assertIn('property="og:url" content="https://review.example.org/"', html)
+        self.assertIn('property="og:image" content="https://review.example.org/preview.png"', html)
+        self.assertNotIn("preview.example.org", html)
+        png = (self.output / "preview.png").read_bytes()
+        self.assertEqual(png, (export.DEMO.parent / "docs/screenshots/setline/weekly-dark.png").read_bytes())
+        self.assertEqual((int.from_bytes(png[16:20]), int.from_bytes(png[20:24])), (1440, 900))
+        export.build(self.output, site_url="https://demo.example.org/")
+        self.assertIn('content="https://demo.example.org/preview.png"', (self.output / "index.html").read_text(encoding="utf-8"))
+
+    def test_invalid_or_missing_public_origin_cannot_replace_the_site(self):
+        export.build(self.output)
+        original = (self.output / "index.html").read_bytes()
+        for origin in ("", "http://example.org", "https://user@example.org", "https://example.org/path",
+                       "https://example.org?x=1", "https://example.org#fragment"):
+            with self.subTest(origin=origin), self.assertRaisesRegex(ValueError, "HTTPS origin"):
+                export.build(self.output, site_url=origin)
+        with patch.dict(os.environ, NETLIFY="true", URL=""), self.assertRaisesRegex(ValueError, "HTTPS origin"):
+            export.build(self.output)
+        self.assertEqual((self.output / "index.html").read_bytes(), original)
 
     def test_mixed_output_directory_is_refused_before_any_changes(self):
         self.output.mkdir()
@@ -59,6 +89,9 @@ class StaticExportTests(SimpleTestCase):
         assets = base / "static/demo"
         fonts = assets / "fonts"
         fonts.mkdir(parents=True)
+        preview = self.root / "docs/screenshots/setline/weekly-dark.png"
+        preview.parent.mkdir(parents=True)
+        preview.write_bytes(b"fixture")
         for name in (*export.ASSETS, "notes.txt", "fonts/face.woff2", "fonts/OFL.txt", "fonts/draft.txt"):
             (assets / name).write_bytes(b"fixture")
         with patch.object(export, "DEMO", base):
@@ -69,8 +102,8 @@ class StaticExportTests(SimpleTestCase):
                 actual,
                 {
                     "index.html",
-                    "static/demo/fonts/face.woff2",
-                    "static/demo/fonts/OFL.txt",
+                    "preview.png",
+                    "robots.txt",
                     *(f"static/demo/{name}" for name in export.ASSETS),
                 },
             )
@@ -84,5 +117,15 @@ class StaticExportTests(SimpleTestCase):
             patch.object(Path, "resolve", return_value=self.root / "outside"),
             self.assertRaisesRegex(ValueError, "Linked asset"),
         ):
+            export.build(self.output)
+        self.assertFalse(self.output.exists())
+
+    def test_redirected_preview_is_rejected(self):
+        resolve = Path.resolve
+
+        def redirected(path):
+            return self.root / "outside" if path.name == "weekly-dark.png" else resolve(path)
+
+        with patch.object(Path, "resolve", redirected), self.assertRaisesRegex(ValueError, "Linked social preview"):
             export.build(self.output)
         self.assertFalse(self.output.exists())

@@ -28,9 +28,8 @@ A coach can see four completed sessions and still miss a set that went well abov
 From the repository root, use Python 3.12+ and [uv](https://docs.astral.sh/uv/). The first sync downloads the locked dependencies.
 
 ```sh
-uv sync --locked
-uv run python -m demo.export
-uv run python -m http.server 8894 --bind 127.0.0.1 --directory .local/setline-static
+uv run --locked --no-dev python -m demo.export
+uv run --locked --no-dev python -m http.server 8894 --bind 127.0.0.1 --directory dist/setline
 ```
 
 Open [http://127.0.0.1:8894/](http://127.0.0.1:8894/). No account, migration, API key or Google connection is required. Stop with Ctrl+C. The generated folder is ignored by Git and can be rebuilt from source. [Static hosting instructions](demo/EXPORT.md) explain what can be published independently.
@@ -95,7 +94,7 @@ The journal stores planned work separately from logged performance. Coaches appr
 
 ## Verification
 
-The local run passed **110 Django tests** with **96% Python coverage including branches**, plus **9 JavaScript tests**. Ruff, Django checks and the migration drift check passed. The Python coverage gate is 85%. JavaScript tests use Node.js 24 and its built-in runner.
+The local run passed **113 Django tests** with **97% Python coverage including branches**, plus **9 JavaScript tests**. Ruff, Django checks and the migration drift check passed. The Python coverage gate is 85%. JavaScript tests use Node.js 24 and its built-in runner.
 
 ```sh
 uv run ruff check .
@@ -110,7 +109,7 @@ node --test demo/metrics.test.mjs
 
 ## Limits and next steps
 
-The demo accepts only the provided synthetic CSV layout. Sheets connectivity is simulated. Reloading clears imported values and review marks. The example uses closed weeks and a fixed matching rule. It makes no prediction about injury, readiness or maximum strength.
+The demo accepts only edits to the supplied synthetic CSV template. Sheets connectivity is simulated. Reloading clears imported values and review marks. The example uses closed weeks and a fixed matching rule. It makes no prediction about injury, readiness or maximum strength. The default queue groups flagged athletes first. [Coach-defined priorities by severity](demo/README.md#next-steps) are a future research question.
 
 The journal remains a local prototype. Neither interface has been validated as a production service. Next steps are to observe coaches checking unfamiliar records, test the mobile flow on physical devices and evaluate how different sheet layouts affect reconciliation. No customer adoption or time savings are claimed.
 

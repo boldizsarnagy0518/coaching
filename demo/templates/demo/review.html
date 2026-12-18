@@ -5,8 +5,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>Weekly review · Setline</title>
-  <link rel="icon" href="{% static 'demo/mark.svg' %}">
+  <title>Setline · Weekly review for powerlifting coaches</title>
+  <meta name="description" content="Explore a fictional powerlifting week. Check missing logs, compare planned and actual RPE, and trace lift trends to individual sets. Google Sheets is simulated.">
+  <link rel="icon" type="image/svg+xml" href="{% static 'demo/mark.svg' %}">
+  {% if origin %}
+  <link rel="canonical" href="{{ origin }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Setline">
+  <meta property="og:title" content="Setline · Weekly review for powerlifting coaches">
+  <meta property="og:description" content="Interactive demo with fictional lifters. Review training reports, effort differences and comparable sets from a simulated spreadsheet.">
+  <meta property="og:url" content="{{ origin }}">
+  <meta property="og:image" content="{{ origin }}preview.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta property="og:image:alt" content="Synthetic Setline review showing a lifter with four completed sessions and two RPE deviations.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="{{ origin }}preview.png">
+  {% endif %}
   <link rel="stylesheet" href="{% static 'demo/review.css' %}">
   <script type="module" src="{% static 'demo/review.js' %}"></script>
 </head>

@@ -1,6 +1,8 @@
 """Build the public example using only its template, synthetic data and allowlisted assets."""
 
 import argparse
+import os
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -9,26 +11,41 @@ from django.template import Context, Engine, Library
 from .dataset import sample_csv
 
 DEMO = Path(__file__).resolve().parent
-DEFAULT_OUTPUT = DEMO.parent / ".local" / "setline-static"
-ASSETS = ("mark.svg", "review.css", "review.js", "metrics.js", "visuals.js")
+DEFAULT_OUTPUT = DEMO.parent / "dist" / "setline"
+ASSETS = (
+    "mark.svg", "review.css", "review.js", "metrics.js", "visuals.js",
+    "fonts/barlow-condensed-latin-700-normal.woff2",
+    "fonts/geist-latin-wght-normal.woff2",
+    "fonts/geist-latin-ext-wght-normal.woff2",
+    "fonts/LICENSE-Barlow.txt", "fonts/LICENSE-Geist.txt",
+)
 
 
-def _bundle():
+def public_origin(site_url=None):
+    """Use the production address for sharing, never a per-deploy preview or request Host."""
+    if site_url is None:
+        if os.environ.get("NETLIFY") != "true":
+            return ""
+        site_url = os.environ.get("URL", "")
+    if not re.fullmatch(r"https://(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}/?", site_url, re.I):
+        raise ValueError("Expected a public HTTPS origin with no path, credentials or parameters.")
+    return site_url.rstrip("/") + "/"
+
+
+def _bundle(origin):
     assets = DEMO / "static" / "demo"
     files = [assets / name for name in ASSETS]
-    fonts = assets / "fonts"
-    if fonts.is_dir():
-        files.extend(
-            path
-            for path in fonts.iterdir()
-            if path.suffix.lower() in {".woff", ".woff2"}
-            or (path.stem.lower().startswith(("ofl", "license")) and path.suffix.lower() == ".txt")
-        )
     bundle = {}
     for path in files:
         if path.resolve() != path:
             raise ValueError(f"Linked asset is not allowed: {path.name}")
         bundle[path.relative_to(DEMO).as_posix()] = path.read_bytes()
+
+    preview = DEMO.parent / "docs" / "screenshots" / "setline" / "weekly-dark.png"
+    if preview.resolve() != preview:
+        raise ValueError("Linked social preview is not allowed.")
+    bundle["preview.png"] = preview.read_bytes()
+    bundle["robots.txt"] = b"User-agent: *\nAllow: /\n"
 
     # This engine has no project settings, request context, ORM or private static file finders.
     engine = Engine(dirs=[DEMO / "templates"])
@@ -41,15 +58,15 @@ def _bundle():
         return f"./static/{name}"
 
     engine.template_libraries["static"] = static_tags
-    context = Context({"sheet": sample_csv()}, use_l10n=False, use_tz=False)
+    context = Context({"sheet": sample_csv(), "origin": origin}, use_l10n=False, use_tz=False)
     html = engine.get_template("demo/review.html").render(context)
     bundle["index.html"] = html.encode("utf-8")
     return bundle
 
 
-def build(output=DEFAULT_OUTPUT):
+def build(output=DEFAULT_OUTPUT, *, site_url=None):
     """Replace only known output files. Refuse mixed directories and filesystem redirects."""
-    bundle = _bundle()
+    bundle = _bundle(public_origin(site_url))
     output = Path(output).absolute()
     allowed = {output / name for name in bundle}
     directories = {output, *(path.parent for path in allowed), output / "static"}
@@ -84,4 +101,6 @@ def build(output=DEFAULT_OUTPUT):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    print(build(parser.parse_args().output))
+    parser.add_argument("--site-url", help="Canonical HTTPS origin. Uses Netlify's URL on a hosted build.")
+    args = parser.parse_args()
+    print(build(args.output, site_url=args.site_url))
