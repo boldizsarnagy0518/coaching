@@ -1,6 +1,6 @@
 # Technical documentation
 
-[Project overview](../README.md) · Updated 15 December 2026
+[Project overview](../README.md) · Updated 19 December 2026
 
 ## Responsibility
 
@@ -11,7 +11,7 @@ Keep implementation details and verification evidence close to the code. Keep pr
 | Document | Scope |
 |---|---|
 | [Implementation status](implementation-status.md) | Working components and open technical questions |
-| [Setline](../demo/README.md) | Spreadsheet contract, rules and module structure |
+| [SetPrism](../demo/README.md) | Spreadsheet contract, rules and module structure |
 | [Visual review](visual-review.md) | Synthetic screenshots, design decisions and browser checks |
 | [Static export](../demo/EXPORT.md) | Build and deployment boundary |
 | [Plan review regressions](plan-change-regressions.md) | How the journal handles changed work and historical decisions |

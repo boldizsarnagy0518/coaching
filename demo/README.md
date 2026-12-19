@@ -1,18 +1,18 @@
-# Setline · weekly review
+# SetPrism · training analytics for strength coaches
 
-[Project overview](../README.md) · Updated 18 December 2026 · [Visual walkthrough](../docs/visual-review.md) · [Synthetic spreadsheet](sample.csv)
+[Project overview](../README.md) · Updated 19 December 2026 · [Visual walkthrough](../docs/visual-review.md) · [Synthetic spreadsheet](sample.csv)
 
 ## Responsibility
 
-Show how a coach using Google Sheets could turn a week's training rows into a list of decisions and verify each one. Use the [standalone preview](http://127.0.0.1:8894/) or [Django route](http://127.0.0.1:8893/demo/). The Hungarian journal, its users and its approval workflow remain separate.
+SetPrism turns a fictional training week into an athlete review queue. Check missing logs, compare planned and reported effort, and inspect the source sets behind a trend. Use the [standalone preview](http://127.0.0.1:8894/) or [Django route](http://127.0.0.1:8893/demo/). The Hungarian journal, its users and its approval workflow remain separate.
 
-![Weekly review](../docs/screenshots/setline/weekly-dark.png)
+![Weekly review](../docs/screenshots/setprism/weekly-dark.png)
 
-[Source record](../docs/screenshots/setline/rpe-source.png) · [Mobile roster](../docs/screenshots/setline/roster.png) · [Mobile athlete](../docs/screenshots/setline/athlete.png) · [Design decisions and comparisons](../docs/visual-review.md)
+[Source record](../docs/screenshots/setprism/rpe-source.png) · [Mobile roster](../docs/screenshots/setprism/roster.png) · [Mobile athlete](../docs/screenshots/setprism/athlete.png) · [Design decisions and comparisons](../docs/visual-review.md)
 
 ## Local startup
 
-For a standalone review, use the [static export](EXPORT.md). Build from the repository root with `uv run --locked --no-dev python -m demo.export`. Serve the result with `uv run --locked --no-dev python -m http.server 8894 --bind 127.0.0.1 --directory dist/setline`. Only that directory belongs on the static host.
+For a standalone review, use the [static export](EXPORT.md). Build from the repository root with `uv run --locked --no-dev python -m demo.export`. Serve the result with `uv run --locked --no-dev python -m http.server 8894 --bind 127.0.0.1 --directory dist/setprism`. Only that directory belongs on the static host.
 
 ### Optional Django development preview
 
@@ -20,7 +20,7 @@ From the repository root in a fresh PowerShell window, use the project's install
 
 ```powershell
 uv sync --locked
-$env:COACHING_DB_PATH = ".local/setline-preview.sqlite3"
+$env:COACHING_DB_PATH = ".local/setprism-preview.sqlite3"
 $env:COACHING_LOG_FILE = "false"
 uv run python manage.py migrate --noinput
 uv run python manage.py runserver 127.0.0.1:8893 --noreload
@@ -43,7 +43,7 @@ Open **/demo/**. No seed command or login is required. The database override iso
 
 [dataset.py](dataset.py) deterministically generates [sample.csv](sample.csv). The public [view](views.py) embeds the same CSV with Django's JSON script filter. The [calculation module](static/demo/metrics.js) reads that fixture and optional edits in memory. [Rendering](static/demo/visuals.js), [interaction](static/demo/review.js) and [styles](static/demo/review.css) are local. The same assets serve both previews. Geist and Barlow Condensed are served locally with their [Geist](static/demo/fonts/LICENSE-Geist.txt) and [Barlow](static/demo/fonts/LICENSE-Barlow.txt) licences. No frontend packages run on a server.
 
-1. Choose **Sheets CSV → Sample CSV**. For a completely offline run, use a UTF-8 text editor. In a separate optional Sheets exercise, import this fictional file into a blank tab named `Training`. Keep ISO dates and decimal points. Avoid automatic date reformatting.
+1. Choose **Sheets CSV → Sample CSV** to download `setprism-training.csv`. For a completely offline run, use a UTF-8 text editor. In a separate optional Sheets exercise, import this fictional file into a blank tab named `Training`. Keep ISO dates and decimal points. Avoid automatic date reformatting.
 2. Keep the exact header, row order and columns A–G. These define the complete expected set list. Change H–L only. The reader accepts comma separators, simple quoted fields, UTF-8 with or without BOM and LF or CRLF. Embedded commas and multiline fields are outside this template. Maximum 500,000 bytes.
 3. Set H to target RPE. I is `done`, `unfinished`, `missed`, `skipped` or empty. For `done`, J is integer reps from 0 to 100 and K is kg from 0 to 600. L is optional actual RPE. Both RPEs accept 1–10 or blank. No actuals are allowed on other statuses. Use `missed` or `skipped` across all three sets. Empty I–L means unreported.
 4. Save as CSV and choose **Open CSV**. Test by changing L2103 from 9 to 7.5. Five sessions with RPE deviations become four. Nora still has a separate Saturday flag. An invalid file preserves the previous state. No file leaves the browser. Use synthetic data only.

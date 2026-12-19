@@ -1,12 +1,14 @@
-# Setline
+# SetPrism
 
-**A weekly training review for powerlifting coaches who work in spreadsheets.**
+**Training analytics for strength coaches.**
 
-A coach can see four completed sessions and still miss a set that went well above the prescribed effort. Setline groups the week by athlete, explains which records need attention and takes the coach back to the exact sets behind each finding.
+SetPrism helps coaches review a week of training, find missing logs and compare planned effort with what athletes reported. Follow a change in performance back to the exact sets behind the chart.
 
-[Run locally](#run-setline-locally) · [Visual walkthrough](docs/visual-review.md) · [Data contract](demo/README.md#spreadsheet-contract) · [Static export](demo/EXPORT.md) · [Technical status](docs/implementation-status.md)
+Try the interactive demo with eight weeks of fictional powerlifting data. The spreadsheet workflow is simulated. No account or Google connection is required.
 
-![Setline in dark mode. Ten athletes need review. The selected lifter completed all four sessions but exceeded target RPE by 1.5 on a squat set.](docs/screenshots/setline/weekly-dark.png)
+[Run locally](#run-setprism-locally) · [Visual walkthrough](docs/visual-review.md) · [Data contract](demo/README.md#spreadsheet-contract) · [Static export](demo/EXPORT.md) · [Technical status](docs/implementation-status.md)
+
+![SetPrism in dark mode. Ten athletes need review. The selected lifter completed all four sessions but exceeded target RPE by 1.5 on a squat set.](docs/screenshots/setprism/weekly-dark.png)
 
 ## Follow one finding
 
@@ -16,27 +18,27 @@ A coach can see four completed sessions and still miss a set that went well abov
 4. **Choose Review & next.** Liam’s Friday log is blank. The coach can see that the report is missing, while attendance remains unknown. Review marks stay in the current tab and can be reopened.
 
 <p>
-  <a href="docs/screenshots/setline/roster.png"><img alt="Phone queue with missing, partial and confirmed missed sessions" width="30%" src="docs/screenshots/setline/roster.png"></a>
-  <a href="docs/screenshots/setline/mobile-light.png"><img alt="Light theme athlete detail and planned versus actual effort" width="30%" src="docs/screenshots/setline/mobile-light.png"></a>
-  <a href="docs/screenshots/setline/mobile-analytics.png"><img alt="Eight weeks of comparable squat triples on a phone" width="30%" src="docs/screenshots/setline/mobile-analytics.png"></a>
+  <a href="docs/screenshots/setprism/roster.png"><img alt="Phone queue with missing, partial and confirmed missed sessions" width="30%" src="docs/screenshots/setprism/roster.png"></a>
+  <a href="docs/screenshots/setprism/mobile-light.png"><img alt="Light theme athlete detail and planned versus actual effort" width="30%" src="docs/screenshots/setprism/mobile-light.png"></a>
+  <a href="docs/screenshots/setprism/mobile-analytics.png"><img alt="Eight weeks of comparable squat triples on a phone" width="30%" src="docs/screenshots/setprism/mobile-analytics.png"></a>
 </p>
 
-[Light desktop](docs/screenshots/setline/weekly-light.png) · [Source inspection](docs/screenshots/setline/rpe-source.png) · [Chart detail](docs/screenshots/setline/squat-trend.png) · [Before and after](docs/visual-review.md#before-and-after)
+[Light desktop](docs/screenshots/setprism/weekly-light.png) · [Source inspection](docs/screenshots/setprism/rpe-source.png) · [Chart detail](docs/screenshots/setprism/squat-trend.png) · [Before and after](docs/visual-review.md#before-and-after)
 
-## Run Setline locally
+## Run SetPrism locally
 
 From the repository root, use Python 3.12+ and [uv](https://docs.astral.sh/uv/). The first sync downloads the locked dependencies.
 
 ```sh
 uv run --locked --no-dev python -m demo.export
-uv run --locked --no-dev python -m http.server 8894 --bind 127.0.0.1 --directory dist/setline
+uv run --locked --no-dev python -m http.server 8894 --bind 127.0.0.1 --directory dist/setprism
 ```
 
 Open [http://127.0.0.1:8894/](http://127.0.0.1:8894/). No account, migration, API key or Google connection is required. Stop with Ctrl+C. The generated folder is ignored by Git and can be rebuilt from source. [Static hosting instructions](demo/EXPORT.md) explain what can be published independently.
 
 ## Two interfaces, separate data
 
-| | Setline demo | Coaching journal |
+| | SetPrism demo | Coaching journal |
 |---|---|---|
 | Audience | A reviewer exploring an English training workflow | A signed-in coach using the Hungarian local prototype |
 | Entry | Standalone static site or Django `/demo/` | Django `/` |
@@ -48,7 +50,7 @@ Open [http://127.0.0.1:8894/](http://127.0.0.1:8894/). No account, migration, AP
 
 ```mermaid
 flowchart TD
-    F["Python synthetic fixture"] --> T["Shared Setline template and assets"]
+    F["Python synthetic fixture"] --> T["Shared SetPrism template and assets"]
     T --> B["Static export"]
     T --> D["Django /demo/"]
     B --> V["Browser review"]
@@ -117,7 +119,7 @@ The journal remains a local prototype. Neither interface has been validated as a
 
 | Area | Technical guides |
 |---|---|
-| Setline | [Demo and calculations](demo/README.md) · [Static export](demo/EXPORT.md) · [Visual review](docs/visual-review.md) |
+| SetPrism | [Demo and calculations](demo/README.md) · [Static export](demo/EXPORT.md) · [Visual review](docs/visual-review.md) |
 | Journal | [Configuration and login](coaching/README.md) · [Plans and logging](training/README.md) · [Migrations](training/migrations/README.md) · [Synthetic seed commands](training/management/README.md) |
 | Interface | [Hungarian templates](templates/README.md) · [Journal styling](static/README.md) |
 | Data | [Journal CSV transfer](docs/data-transfer/README.md) · [Athlete memory and MCP](memory/README.md) |

@@ -207,7 +207,7 @@ function showSource(row) {
 function showSummary() {
     const w = current();
     const flags = w.athletes.filter(a => a.flags.length);
-    const copy = ["Setline · Synthetic demo · " + range(w), w.summary, ...flags.map(a =>
+    const copy = ["SetPrism · Synthetic demo · " + range(w), w.summary, ...flags.map(a =>
         a.name + " — " + a.flags.map(f => `${date(f.date)} ${f.lift} (${f.label})`).join(", "))].join("\n");
     modal("Week summary", `<h3>${range(w)} · ${w.rate === null ? "No sessions due" : w.rate+"% complete"}</h3><p class="summary">${w.summary}</p>
         <p class="quiet">${flags.filter(pending).length} pending · ${flags.filter(reviewed).length} reviewed in this tab. The summary includes all flags.</p>
@@ -251,7 +251,7 @@ function showSheet() {
     el("download").onclick = () => {
         const link = document.createElement("a");
         link.href = URL.createObjectURL(new Blob([sample], {type:"text/csv;charset=utf-8"}));
-        link.download = "setline-training.csv";
+        link.download = "setprism-training.csv";
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 5000);
     };
@@ -376,9 +376,10 @@ el("log-search").oninput = e => { state.logQuery = e.target.value; renderLog(); 
 el("sheet").onclick = showSheet;
 el("rules").onclick = showRules;
 el("summary").onclick = showSummary;
-el("about").onclick = () => modal("About this demo", `<h3>Weekly review for powerlifting coaches</h3>
-    <p>Find a flag, open a session and check the original sets. Review the athlete to move on. Try Nora’s squat in week 8. She logged all four sessions.</p>
-    <p>All 25 athletes and 2,400 sets are fictional. This is a demonstration of a spreadsheet review workflow. It is not a live coaching service.</p>
+el("about").onclick = () => modal("About SetPrism", `<h3>Training analytics for strength coaches</h3>
+    <p>Review a week of training, find missing logs and compare planned effort with what athletes reported. Select a chart point to see the original set.</p>
+    <p>Try Nora’s squat in week 8. She completed all four sessions. Which set felt harder than planned?</p>
+    <p>This interactive demo uses 25 fictional lifters and 2,400 synthetic sets.</p>
     <p>Google Sheets is simulated. Sample CSV edits and review marks stay in this tab until reset or reload.</p>
     <button class="outline" data-rules>How flags work ${icon("right")}</button>`);
 el("reset").onclick = () => {

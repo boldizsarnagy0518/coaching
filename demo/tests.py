@@ -15,6 +15,8 @@ class SampleTests(SimpleTestCase):
     def test_public_page_is_read_only_without_database_access(self):
         page = self.client.get(reverse("weekly-review"))
         self.assertContains(page, 'lang="en"')
+        self.assertContains(page, "<title>SetPrism · Training analytics for strength coaches</title>")
+        self.assertContains(page, '<div class="brand"><i aria-hidden="true"></i>SetPrism</div>', html=True)
         self.assertContains(page, "Synthetic demo")
         self.assertEqual(page.context["sheet"], sample_csv())
         self.assertEqual(self.client.post(reverse("weekly-review")).status_code, 405)

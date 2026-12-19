@@ -1,6 +1,6 @@
 [build]
   command = "python -m pip install uv==0.8.14 && uv run --locked --no-dev python manage.py test demo && node --test demo/metrics.test.mjs && uv run --locked --no-dev python -m demo.export"
-  publish = "dist/setline"
+  publish = "dist/setprism"
 
 [build.environment]
   PYTHON_VERSION = "3.12"

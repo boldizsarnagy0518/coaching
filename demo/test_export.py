@@ -1,4 +1,4 @@
-"""The standalone build shares Setline's public page and has no journal dependencies."""
+"""The standalone build shares SetPrism's public page and has no journal dependencies."""
 
 import json
 import os
@@ -38,17 +38,24 @@ class StaticExportTests(SimpleTestCase):
         self.assertEqual(index.read_text(encoding="utf-8"), html)
 
     def test_public_build_uses_production_url_and_one_synthetic_preview(self):
-        self.assertEqual(export.DEFAULT_OUTPUT, export.DEMO.parent / "dist" / "setline")
+        self.assertEqual(export.DEFAULT_OUTPUT, export.DEMO.parent / "dist" / "setprism")
         with patch.dict(os.environ, NETLIFY="true", URL="https://review.example.org", DEPLOY_URL="https://preview.example.org"):
             export.build(self.output)
         html = (self.output / "index.html").read_text(encoding="utf-8")
         self.assertIn('rel="canonical" href="https://review.example.org/"', html)
         self.assertIn('property="og:url" content="https://review.example.org/"', html)
         self.assertIn('property="og:image" content="https://review.example.org/preview.png"', html)
+        self.assertIn('property="og:site_name" content="SetPrism"', html)
+        self.assertIn('name="twitter:image" content="https://review.example.org/preview.png"', html)
+        for field in ('property="og:title"', 'name="twitter:title"'):
+            self.assertIn(f'{field} content="SetPrism · Training analytics for strength coaches"', html)
         self.assertNotIn("preview.example.org", html)
         png = (self.output / "preview.png").read_bytes()
-        self.assertEqual(png, (export.DEMO.parent / "docs/screenshots/setline/weekly-dark.png").read_bytes())
-        self.assertEqual((int.from_bytes(png[16:20]), int.from_bytes(png[20:24])), (1440, 900))
+        self.assertEqual(png, (export.DEMO.parent / "docs/screenshots/setprism/sharing.png").read_bytes())
+        width, height = int.from_bytes(png[16:20]), int.from_bytes(png[20:24])
+        self.assertEqual((width, height), (1714, 900))
+        self.assertIn(f'property="og:image:width" content="{width}"', html)
+        self.assertIn(f'property="og:image:height" content="{height}"', html)
         export.build(self.output, site_url="https://demo.example.org/")
         self.assertIn('content="https://demo.example.org/preview.png"', (self.output / "index.html").read_text(encoding="utf-8"))
 
@@ -76,7 +83,7 @@ class StaticExportTests(SimpleTestCase):
         self.output.mkdir()
         index = self.output / "index.html"
         index.write_bytes(b"Unrelated page")
-        with self.assertRaisesRegex(ValueError, "Setline export"):
+        with self.assertRaisesRegex(ValueError, "SetPrism export"):
             export.build(self.output)
         self.assertEqual(index.read_bytes(), b"Unrelated page")
         with self.assertRaisesRegex(ValueError, "direct"):
@@ -89,7 +96,7 @@ class StaticExportTests(SimpleTestCase):
         assets = base / "static/demo"
         fonts = assets / "fonts"
         fonts.mkdir(parents=True)
-        preview = self.root / "docs/screenshots/setline/weekly-dark.png"
+        preview = self.root / "docs/screenshots/setprism/sharing.png"
         preview.parent.mkdir(parents=True)
         preview.write_bytes(b"fixture")
         for name in (*export.ASSETS, "notes.txt", "fonts/face.woff2", "fonts/OFL.txt", "fonts/draft.txt"):
@@ -124,7 +131,7 @@ class StaticExportTests(SimpleTestCase):
         resolve = Path.resolve
 
         def redirected(path):
-            return self.root / "outside" if path.name == "weekly-dark.png" else resolve(path)
+            return self.root / "outside" if path.name == "sharing.png" else resolve(path)
 
         with patch.object(Path, "resolve", redirected), self.assertRaisesRegex(ValueError, "Linked social preview"):
             export.build(self.output)

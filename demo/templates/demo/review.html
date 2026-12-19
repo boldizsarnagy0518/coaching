@@ -5,23 +5,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>Setline · Weekly review for powerlifting coaches</title>
-  <meta name="description" content="Explore a fictional powerlifting week. Check missing logs, compare planned and actual RPE, and trace lift trends to individual sets. Google Sheets is simulated.">
+  <title>SetPrism · Training analytics for strength coaches</title>
+  <meta name="description" content="Review a week of training, find missing logs and trace changes in effort and performance to individual sets. Interactive demo with fictional lifters.">
   <link rel="icon" type="image/svg+xml" href="{% static 'demo/mark.svg' %}">
   {% if origin %}
   <link rel="canonical" href="{{ origin }}">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Setline">
-  <meta property="og:title" content="Setline · Weekly review for powerlifting coaches">
-  <meta property="og:description" content="Interactive demo with fictional lifters. Review training reports, effort differences and comparable sets from a simulated spreadsheet.">
+  <meta property="og:site_name" content="SetPrism">
+  <meta property="og:title" content="SetPrism · Training analytics for strength coaches">
+  <meta property="og:description" content="Explore a weekly review with fictional lifters. Find missing logs, compare planned and reported effort, and inspect the sets behind each trend.">
   <meta property="og:url" content="{{ origin }}">
   <meta property="og:image" content="{{ origin }}preview.png">
   <meta property="og:image:type" content="image/png">
-  <meta property="og:image:width" content="1440">
+  <meta property="og:image:width" content="1714">
   <meta property="og:image:height" content="900">
-  <meta property="og:image:alt" content="Synthetic Setline review showing a lifter with four completed sessions and two RPE deviations.">
+  <meta property="og:image:alt" content="Synthetic SetPrism review showing a lifter with four completed sessions and two RPE deviations.">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SetPrism · Training analytics for strength coaches">
+  <meta name="twitter:description" content="Review a fictional training week. Follow missing logs, effort differences and lift trends to the source rows.">
   <meta name="twitter:image" content="{{ origin }}preview.png">
+  <meta name="twitter:image:alt" content="SetPrism weekly review with a fictional athlete’s sessions and squat trend.">
   {% endif %}
   <link rel="stylesheet" href="{% static 'demo/review.css' %}">
   <script type="module" src="{% static 'demo/review.js' %}"></script>
@@ -29,7 +32,7 @@
 <body>
   <header>
     <div class="wrap bar">
-      <div class="brand"><i></i>SETLINE</div>
+      <div class="brand"><i aria-hidden="true"></i>SetPrism</div>
       <nav aria-label="Workspace">
         <button data-nav="review" aria-current="page">Weekly review</button>
         <button data-nav="log">Training log</button>

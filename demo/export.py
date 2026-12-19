@@ -11,7 +11,7 @@ from django.template import Context, Engine, Library
 from .dataset import sample_csv
 
 DEMO = Path(__file__).resolve().parent
-DEFAULT_OUTPUT = DEMO.parent / "dist" / "setline"
+DEFAULT_OUTPUT = DEMO.parent / "dist" / "setprism"
 ASSETS = (
     "mark.svg", "review.css", "review.js", "metrics.js", "visuals.js",
     "fonts/barlow-condensed-latin-700-normal.woff2",
@@ -41,7 +41,7 @@ def _bundle(origin):
             raise ValueError(f"Linked asset is not allowed: {path.name}")
         bundle[path.relative_to(DEMO).as_posix()] = path.read_bytes()
 
-    preview = DEMO.parent / "docs" / "screenshots" / "setline" / "weekly-dark.png"
+    preview = DEMO.parent / "docs" / "screenshots" / "setprism" / "sharing.png"
     if preview.resolve() != preview:
         raise ValueError("Linked social preview is not allowed.")
     bundle["preview.png"] = preview.read_bytes()
@@ -82,7 +82,7 @@ def build(output=DEFAULT_OUTPUT, *, site_url=None):
     if output.exists() and any(output.iterdir()):
         page = output / "index.html"
         if not page.is_file() or b"./static/demo/review.js" not in page.read_bytes():
-            raise ValueError("Existing files do not appear to be a Setline export.")
+            raise ValueError("Existing files do not appear to be a SetPrism export.")
 
     output.parent.mkdir(parents=True, exist_ok=True)
     # Write all bytes before replacing any previous assets. Publish the HTML last.

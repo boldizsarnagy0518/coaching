@@ -1,12 +1,12 @@
 # Implementation status
 
-[Project overview](../README.md) · [Documentation conventions](README.md) · Updated 18 December 2026
+[Project overview](../README.md) · [Documentation conventions](README.md) · Updated 19 December 2026
 
 ## English demonstration
 
-[Setline](../demo/README.md) runs in the browser with eight weeks of synthetic training. The [static export](../demo/EXPORT.md) and Django `/demo/` route share the same template, fixture and calculation code. CSV changes and review marks live only in the open tab. [Visual walkthrough](visual-review.md).
+[SetPrism](../demo/README.md) runs in the browser with eight weeks of synthetic training. The [static export](../demo/EXPORT.md) and Django `/demo/` route share the same template, fixture and calculation code. CSV changes and review marks live only in the open tab. [Visual walkthrough](visual-review.md).
 
-The exporter builds `dist/setline`. [Netlify configuration](../netlify.toml) limits publishing to that directory. The CSV reader accepts edits to the synthetic template only. There is no live Google Sheets connection. The queue puts flagged lifters first in sheet order. Coach-configurable prioritisation by severity remains a [proposal](../demo/README.md#next-steps).
+The exporter builds `dist/setprism`. [Netlify configuration](../netlify.toml) limits publishing to that directory. The CSV reader accepts edits to the synthetic template only. There is no live Google Sheets connection. The queue puts flagged lifters first in sheet order. Coach-configurable prioritisation by severity remains a [proposal](../demo/README.md#next-steps).
 
 ## Hungarian journal
 
