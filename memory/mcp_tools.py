@@ -8,18 +8,23 @@ import uuid
 from datetime import date
 
 from django.db import close_old_connections
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from coaching.observability import log_event, request_id_var
 from training import plan_changes
-from training.models import Athlete, ChangeSource, SessionStatus, TrainingSession
+from training.models import Athlete, ChangeSource, PlannedSet, SessionStatus, TrainingSession
+from training.prescriptions import names_exercise
 
 from . import services
 from .models import AthleteMemory, MemoryCategory, MemorySource, MemoryStatus
 
 RECENT_SESSIONS = 5
 UPCOMING_SESSIONS = 10
+# A client may cut or refuse a very long result, so a page of full sessions is short. One exercise takes far
+# less room per session, and a trend needs more of them.
+HISTORY_PAGE = 8
+EXERCISE_HISTORY_PAGE = 30
 SEARCH_LIMIT = 30
 
 
@@ -84,30 +89,37 @@ def list_athletes(coach):
     return [{"id": a.pk, "name": a.name} for a in Athlete.objects.filter(coach=coach)]
 
 
+def _past_sessions(athlete):
+    """Sessions up to today, newest first."""
+    return (TrainingSession.objects.filter(plan__athlete=athlete, scheduled_date__lte=timezone.localdate())
+        .select_related("plan").order_by("-scheduled_date", "-pk"))
+
+
+def _session_dict(session):
+    """Prescribed and latest actual values; notes and correction reasons stay in the journal."""
+    sets = []
+    for item in session.sets.all():
+        log = item.performance.effective if hasattr(item, "performance") else None
+        sets.append({
+            "exercise": item.exercise, "planned": f"{item.weight_kg} kg x {item.reps}",
+            "exercise_code": item.exercise_code or None,
+            "target_rpe": str(item.target_rpe) if item.target_rpe is not None else None,
+            "target_rir": str(item.target_rir) if item.target_rir is not None else None,
+            "revision": log.revision if log else None,
+            "actual": f"{log.weight_kg} kg x {log.reps}" if log else None,
+            "rpe": str(log.rpe) if log and log.rpe is not None else None,
+        })
+    return {"session_id": session.pk, "date": session.scheduled_date.isoformat(),
+        "plan": session.plan.title, "plan_version": session.plan.version, "session": session.title,
+        "status": session.status, "sets": sets}
+
+
 def get_athlete_context(coach, athlete_id):
     """Active memories plus the most recent sessions with prescribed and actual sets."""
     athlete = _athlete(coach, athlete_id)
     memories = athlete.memories.filter(status=MemoryStatus.ACTIVE)
-    sessions = (TrainingSession.objects.filter(plan__athlete=athlete, scheduled_date__lte=timezone.localdate())
-        .select_related("plan").prefetch_related("sets__performance__corrections").order_by("-scheduled_date", "-pk")
-        [:RECENT_SESSIONS])
-    recent = []
-    for session in sessions:
-        sets = []
-        for item in session.sets.all():
-            log = item.performance.effective if hasattr(item, "performance") else None
-            sets.append({
-                "exercise": item.exercise, "planned": f"{item.weight_kg} kg x {item.reps}",
-                "exercise_code": item.exercise_code or None,
-                "target_rpe": str(item.target_rpe) if item.target_rpe is not None else None,
-                "target_rir": str(item.target_rir) if item.target_rir is not None else None,
-                "revision": log.revision if log else None,
-                "actual": f"{log.weight_kg} kg x {log.reps}" if log else None,
-                "rpe": str(log.rpe) if log and log.rpe is not None else None,
-            })
-        recent.append({"session_id": session.pk, "date": session.scheduled_date.isoformat(),
-            "plan": session.plan.title, "plan_version": session.plan.version, "session": session.title,
-            "status": session.status, "sets": sets})
+    past = _past_sessions(athlete)
+    recent = [_session_dict(s) for s in past.prefetch_related("sets__performance__corrections")[:RECENT_SESSIONS]]
     upcoming = (TrainingSession.objects.filter(plan__athlete=athlete, scheduled_date__gt=timezone.localdate(),
         status=SessionStatus.PLANNED).select_related("plan").order_by("scheduled_date", "pk")[:UPCOMING_SESSIONS])
     return {
@@ -115,9 +127,42 @@ def get_athlete_context(coach, athlete_id):
         "active_memories": [_memory_dict(m) for m in memories],
         "pending_proposals": athlete.memories.filter(status=MemoryStatus.PROPOSED).count(),
         "recent_sessions": recent,
+        # Without this the client cannot tell a short history from a shortened one.
+        "older_session_count": past.count() - len(recent),
         "upcoming_sessions": [{"session_id": s.pk, "date": s.scheduled_date.isoformat(), "plan": s.plan.title,
             "plan_version": s.plan.version, "session": s.title} for s in upcoming],
     }
+
+
+def get_training_history(coach, athlete_id, date_from=None, date_to=None, exercise="", offset=0):
+    """One page of past sessions, newest first, optionally limited to a date range and to one exercise."""
+    athlete = _athlete(coach, athlete_id)
+    start, end = _parse_date(date_from, "date_from"), _parse_date(date_to, "date_to")
+    if start and end and start > end:
+        raise ValueError("date_from must not be later than date_to.")
+    if offset < 0:
+        raise ValueError("offset must not be negative.")
+    sessions, sets = _past_sessions(athlete), PlannedSet.objects.all()
+    if start:
+        sessions = sessions.filter(scheduled_date__gte=start)
+    if end:
+        sessions = sessions.filter(scheduled_date__lte=end)
+    known, size = None, HISTORY_PAGE
+    if exercise and exercise.strip():
+        pairs = set(sets.filter(session__plan__athlete=athlete).order_by().values_list("exercise", "exercise_code"))
+        sets = sets.filter(exercise__in={label for label, code in pairs if names_exercise(exercise, label, code)})
+        sessions = sessions.filter(pk__in=sets.filter(session__plan__athlete=athlete).values("session_id"))
+        known, size = sorted({label for label, _ in pairs}), EXERCISE_HISTORY_PAGE
+    total = sessions.count()
+    page = sessions.prefetch_related(Prefetch("sets", queryset=sets), "sets__performance__corrections")
+    shown = [_session_dict(session) for session in page[offset:offset + size]]
+    following = offset + len(shown)
+    result = {"athlete": {"id": athlete.pk, "name": athlete.name}, "total": total, "sessions": shown,
+        "next_offset": following if shown and following < total else None}
+    if known is not None and not total:
+        # A misspelled name must not read as "this was never trained".
+        result["known_exercises"] = known
+    return result
 
 
 def search_memories(coach, query, athlete_id=None, include_resolved=True):

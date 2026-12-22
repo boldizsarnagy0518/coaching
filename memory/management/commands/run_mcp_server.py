@@ -12,6 +12,10 @@ INSTRUCTIONS = f"""You assist a powerlifting coach. This server gives access to 
 their recent training log and a curated per-athlete memory.
 
 Before discussing an athlete, call get_athlete_context and use the active memories.
+It shows only the last {mcp_tools.RECENT_SESSIONS} sessions; older_session_count tells how many earlier ones exist.
+For older training or a trend, call get_training_history. Limit it to one exercise or a date range when the
+question allows, and continue with next_offset until it is null or the question is answered. Never conclude
+from recent_sessions alone that something was not trained, and say which dates you looked at.
 
 Memory must stay small and useful. Only store durable, coaching-relevant facts that will matter
 in later weeks: pain or injury, a recurring technique issue, a preference, a schedule/equipment
@@ -57,8 +61,22 @@ def build_server(coach):
 
     @server.tool(annotations=READ_ONLY)
     async def get_athlete_context(athlete_id: int) -> dict:
-        """Active memories, pending proposal count and the last sessions (prescribed vs actual) of one athlete."""
+        """Active memories, pending proposal count and the last sessions (prescribed vs actual) of one athlete.
+
+        older_session_count is the number of earlier sessions, available through get_training_history.
+        """
         return await run(mcp_tools.get_athlete_context, athlete_id)
+
+    @server.tool(annotations=READ_ONLY)
+    async def get_training_history(athlete_id: int, date_from: str | None = None, date_to: str | None = None,
+            exercise: str = "", offset: int = 0) -> dict:
+        """Past sessions up to today (prescribed vs actual), newest first, in pages.
+
+        date_from, date_to: optional inclusive ISO dates (YYYY-MM-DD). exercise: optional part of a name or code,
+        in Hungarian or English; variants match too (squat also finds paused squat) and only matching sets are
+        returned. total counts every match. Pass next_offset as offset for the next page; null means the last page.
+        """
+        return await run(mcp_tools.get_training_history, athlete_id, date_from, date_to, exercise, offset)
 
     @server.tool(annotations=READ_ONLY)
     async def search_memories(query: str, athlete_id: int | None = None, include_resolved: bool = True) -> list[dict]:

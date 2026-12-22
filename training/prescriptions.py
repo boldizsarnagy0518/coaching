@@ -32,5 +32,15 @@ def exercise_code(label):
     return ALIASES.get(_key(label), "")
 
 
+def names_exercise(query, label, code):
+    """Match a search by label, code or Hungarian name, including variants such as paused squat.
+
+    Compared in Python, because SQLite ignores case only for ASCII letters.
+    """
+    title = Exercise(code).label if code else ""
+    return (any(_key(query) in _key(name) for name in (label, code, title))
+        or bool(code) and exercise_code(query) == code)
+
+
 def percentage_load(percent, reference_kg):
     return (percent * reference_kg / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

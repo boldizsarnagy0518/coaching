@@ -1,6 +1,6 @@
 # Athletes, plans and training log
 
-[Project overview](../README.md) · Updated 21 December 2026
+[Project overview](../README.md) · Updated 22 December 2026
 
 ## Responsibility
 
@@ -24,7 +24,7 @@ Main files: [models.py](models.py) data, [forms.py](forms.py) input, [views.py](
 
 ## Prescriptions and observations
 
-The free-text exercise label stays visible. New manual entries map exact recognized aliases through [prescriptions.py](prescriptions.py). Other labels are valid with a blank identity. Historical names are never guessed. The [importer](ingestion/README.md) requires a recognized code. The optional block code identifies one plan within one athlete. Blank codes remain unrestricted.
+The free-text exercise label stays visible. New manual entries map exact recognized aliases through [prescriptions.py](prescriptions.py). Other labels are valid with a blank identity. Historical names are never guessed. The MCP history search matches labels, codes and Hungarian names through the same file, without changing stored data. The [importer](ingestion/README.md) requires a recognized code. The optional block code identifies one plan within one athlete. Blank codes remain unrestricted.
 
 Each set retains the prescribed kg. Optional percentage, reference type (1RM or training max) and reference kg form a single snapshot. Decimal arithmetic rounds half-up to 0.01 kg and rejects conflicting weights. The reference does not change with later performances. Target RPE and RIR are independently optional. No conversion, automatic loading or plate rounding is assumed.
 

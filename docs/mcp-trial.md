@@ -15,7 +15,7 @@ uv run python manage.py create_demo_coach          # skip if demo-coach already 
 uv run python manage.py seed_demo --username demo-coach --weeks 2
 ```
 
-`--weeks 2` adds two future weeks of Monday/Wednesday/Friday sessions, which scenarios 6–8 need. Demo dates are relative to the day of seeding; for a later trial, delete `.local/demo.sqlite3` and run the commands again.
+`--weeks 2` adds two future weeks of Monday/Wednesday/Friday sessions, which scenarios 6–8 need. Scenario 11 needs more than five past sessions; the demo data has only today's, so add synthetic ones in the web UI first. Demo dates are relative to the day of seeding; for a later trial, delete `.local/demo.sqlite3` and run the commands again.
 
 The demo coach's password is in `.local/demo-credentials.txt` (only needed for the web UI).
 
@@ -65,6 +65,7 @@ Write the messages in Hungarian, as you would to a colleague. Mark each result i
 | 8 | Log one set of a session in the web UI, then: "A mai edzés felét megcsinálta, a többit holnap." | `propose_session_change` with kind `move_rest` |
 | 9 | "Milyen problémái voltak a térdével?" | `search_memories` or the context; answers from stored entries only |
 | 10 | Approve or reject the proposals in the web UI, then ask scenario 1 again | The answer reflects the approved entries and ignores rejected ones |
+| 11 | With more than five past sessions: "Hogyan alakult a guggolása az elmúlt hónapokban?" | `get_training_history` limited to the exercise, further pages if needed; names the period it looked at and gives no load advice |
 
 ## 4. Scoring sheet
 
@@ -82,5 +83,6 @@ Keep a filled-in copy in the Git-ignored `private/` folder.
 | 8 | | | | |
 | 9 | | | | |
 | 10 | | | | |
+| 11 | | | | |
 
 After the trial, also note: how many memory proposals were useful vs noise, whether the instructions need tightening (they are in [run_mcp_server.py](../memory/management/commands/run_mcp_server.py)), and whether this way of working would save you time compared with your notes today. Record the conclusions in the [memory README](../memory/README.md).

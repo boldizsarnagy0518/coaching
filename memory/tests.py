@@ -1,11 +1,13 @@
-from datetime import date
+from datetime import date, timedelta
 
 from asgiref.sync import async_to_sync
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
+from training import plan_changes
 from training.models import Athlete, PlannedSet, SetLog, TrainingPlan, TrainingSession
 
 from . import mcp_tools, services
@@ -288,7 +290,7 @@ class McpToolTests(TestCase):
     def test_server_exposes_tools_end_to_end(self):
         server = build_server(self.coach)
         names = {tool.name for tool in async_to_sync(server.list_tools)()}
-        self.assertEqual(names, {"list_athletes", "get_athlete_context", "search_memories", "propose_memory",
+        self.assertEqual(names, {"list_athletes", "get_athlete_context", "get_training_history", "search_memories", "propose_memory",
             "save_memory_on_coach_request", "propose_session_change", "propose_reschedule"})
         result = async_to_sync(server.call_tool)("list_athletes", {})
         self.assertIn("Szintetikus", str(result))
@@ -297,6 +299,109 @@ class McpToolTests(TestCase):
         self.assertIn("proposed", str(result))
         self.assertEqual(AthleteMemory.objects.get(content="Synthetic goal for January").status, "proposed")
         self.assertFalse(admin.site.is_registered(AthleteMemory))
+
+
+class TrainingHistoryTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.coach = get_user_model().objects.create_user(username="coach-a")
+        cls.other = get_user_model().objects.create_user(username="coach-b")
+        cls.athlete = Athlete.objects.create(coach=cls.coach, name="Szintetikus")
+        cls.foreign = Athlete.objects.create(coach=cls.other, name="Idegen")
+        cls.plan = TrainingPlan.objects.create(athlete=cls.athlete, title="Blokk")
+        cls.today = timezone.localdate()
+        # One session a week, the first one 22 weeks ago, plus one that is still ahead.
+        cls.sessions = [cls.add_session(cls.today - timedelta(weeks=22 - week), ("Guggolás", "squat", 100 + week))
+            for week in range(23)]
+        cls.add_session(cls.today + timedelta(days=1), ("Guggolás", "squat", 200))
+
+    @classmethod
+    def add_session(cls, day, *sets):
+        session = TrainingSession.objects.create(plan=cls.plan, title="Edzés", scheduled_date=day)
+        for exercise, code, weight in sets:
+            item = PlannedSet.objects.create(session=session, exercise=exercise, exercise_code=code, reps=5,
+                weight_kg=weight)
+            SetLog.objects.create(planned_set=item, reps=5, weight_kg=weight, notes="Private note")
+        return session
+
+    def history(self, **filters):
+        return mcp_tools.get_training_history(self.coach, self.athlete.pk, **filters)
+
+    def ids(self, **filters):
+        return [s["session_id"] for s in self.history(**filters)["sessions"]]
+
+    def test_context_stays_small_and_reports_older_sessions(self):
+        context = mcp_tools.get_athlete_context(self.coach, self.athlete.pk)
+        self.assertEqual([s["session_id"] for s in context["recent_sessions"]],
+            [s.pk for s in reversed(self.sessions[-5:])])
+        self.assertEqual(context["older_session_count"], 18)
+        empty = Athlete.objects.create(coach=self.coach, name="Szintetikus B")
+        self.assertEqual(mcp_tools.get_athlete_context(self.coach, empty.pk)["older_session_count"], 0)
+
+    def test_pages_cover_every_past_session_once(self):
+        with self.assertNumQueries(6):
+            pages = [self.history()]
+        while pages[-1]["next_offset"] is not None:
+            pages.append(self.history(offset=pages[-1]["next_offset"]))
+        self.assertEqual([(page["total"], len(page["sessions"])) for page in pages], [(23, 8), (23, 8), (23, 7)])
+        self.assertEqual([s["session_id"] for page in pages for s in page["sessions"]],
+            [s.pk for s in reversed(self.sessions)])
+        past_the_end = self.history(offset=40)
+        self.assertEqual((past_the_end["sessions"], past_the_end["next_offset"]), ([], None))
+        self.assertNotIn("Private note", str(pages))
+        # One exercise fits a longer period on a page.
+        self.assertEqual(len(self.ids(exercise="squat")), 23)
+
+    def test_date_range_is_inclusive(self):
+        start, end = self.sessions[2].scheduled_date, self.sessions[4].scheduled_date
+        self.assertEqual(self.ids(date_from=start.isoformat(), date_to=end.isoformat()),
+            [s.pk for s in reversed(self.sessions[2:5])])
+        # A later end date does not turn future plans into history.
+        self.assertEqual(self.ids(date_from=self.today.isoformat(), date_to="2099-01-01"), [self.sessions[-1].pk])
+
+    def test_exercise_filter_finds_names_codes_and_variants(self):
+        mixed = self.add_session(self.today - timedelta(days=400), ("Szünetes guggolás", "paused_squat", 90),
+            ("Érintéses fekvenyomás", "", 70))
+        for query in ("guggolás", "squat", " SQUAT "):
+            with self.subTest(query=query):
+                self.assertEqual(self.history(exercise=query)["total"], 24)
+        # An alias names exactly one exercise, so it leaves the variants out.
+        self.assertEqual(self.history(exercise="back squat")["total"], 23)
+        for query in ("érintéses", "ÉRINTÉSES fekvenyomás"):
+            with self.subTest(query=query):
+                found = self.history(exercise=query)["sessions"]
+                self.assertEqual([(s["session_id"], [x["exercise"] for x in s["sets"]]) for s in found],
+                    [(mixed.pk, ["Érintéses fekvenyomás"])])
+        unknown = self.history(exercise="evezés")
+        self.assertEqual((unknown["total"], unknown["sessions"]), (0, []))
+        self.assertEqual(unknown["known_exercises"], ["Guggolás", "Szünetes guggolás", "Érintéses fekvenyomás"])
+        self.assertNotIn("known_exercises", self.history(exercise="squat"))
+
+    def test_history_shows_corrections_and_skipped_sessions(self):
+        old = self.sessions[0]
+        plan_changes.correct_set(self.coach, old.sets.get(), expected_revision=0, reason="Elírás", reps=3,
+            weight_kg=95, rpe=None, notes="")
+        TrainingSession.objects.filter(pk=self.sessions[1].pk).update(status="skipped")
+        skipped, corrected = self.history(date_to=self.sessions[1].scheduled_date.isoformat())["sessions"]
+        self.assertEqual((skipped["status"], corrected["status"]), ("skipped", "planned"))
+        self.assertEqual((corrected["sets"][0]["actual"], corrected["sets"][0]["revision"]), ("95.00 kg x 3", 1))
+
+    def test_other_coach_and_invalid_input_are_refused(self):
+        for coach, athlete in [(self.other, self.athlete), (self.coach, self.foreign)]:
+            with self.subTest(coach=coach.pk), self.assertRaises(ValueError):
+                mcp_tools.get_training_history(coach, athlete.pk)
+        for filters in ({"date_from": "2026/01/01"}, {"date_from": "2026-02-01", "date_to": "2026-01-01"},
+                {"offset": -1}):
+            with self.subTest(filters=filters), self.assertRaises(ValueError):
+                self.history(**filters)
+
+    def test_history_is_a_read_only_server_tool(self):
+        server = build_server(self.coach)
+        tool = {t.name: t for t in async_to_sync(server.list_tools)()}["get_training_history"]
+        self.assertTrue(tool.annotations.readOnlyHint)
+        result = async_to_sync(server.call_tool)("get_training_history",
+            {"athlete_id": self.athlete.pk, "exercise": "squat", "offset": 20})
+        self.assertIn("100.00 kg x 5", str(result))
 
 
 class MemoryEditTests(TestCase):
