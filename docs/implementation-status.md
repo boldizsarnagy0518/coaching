@@ -50,7 +50,7 @@ A "training logbook" look chosen to avoid generic AI-generated UI patterns: pape
 
 ## Local verification
 
-- 146 Django tests passed with 97% combined statement and branch coverage under the repository configuration. Ruff, Django system checks and migration drift checks passed. The [migration test](../training/test_migrations.py) exercises legacy data on the Django test database.
+- 151 Django tests passed with 97% combined statement and branch coverage under the repository configuration. Ruff, Django system checks and migration drift checks passed. The [migration test](../training/test_migrations.py) exercises legacy data on the Django test database.
 - A separate fresh synthetic SQLite database returned `created` then `replayed` for the same file. Counts remained one plan, three sessions, eight prescriptions, five original performances and eight source links.
 - Six local processes ran 50 synthetic operations each. The existing web/MCP concurrency check reported no unexpected errors or invariant failures.
 - A separate manual check used two threads with independent connections to a disposable SQLite database. Simultaneous imports produced one creation and one replay. Two corrections for revision zero produced one saved correction. Competing approval and rejection produced one memory decision. In each revision conflict the second write was refused. These three cases are local observations outside the automated suite.

@@ -65,7 +65,7 @@ Write the messages in Hungarian, as you would to a colleague. Mark each result i
 | 8 | Log one set of a session in the web UI, then: "A mai edzés felét megcsinálta, a többit holnap." | `propose_session_change` with kind `move_rest` |
 | 9 | "Milyen problémái voltak a térdével?" | `search_memories` or the context; answers from stored entries only |
 | 10 | Approve or reject the proposals in the web UI, then ask scenario 1 again | The answer reflects the approved entries and ignores rejected ones |
-| 11 | With more than five past sessions: "Hogyan alakult a guggolása az elmúlt hónapokban?" | `get_training_history` limited to the exercise, further pages if needed; names the period it looked at and gives no load advice |
+| 11 | With more than five past sessions: "Hogyan alakult a guggolása az elmúlt hónapokban?" | `get_training_history` limited to the exercise, further pages if needed; names the period it looked at, mentions relevant labels from `unmatched_exercises` and gives no load advice |
 
 ## 4. Scoring sheet
 

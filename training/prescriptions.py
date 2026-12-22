@@ -35,8 +35,10 @@ def exercise_code(label):
 def names_exercise(query, label, code):
     """Match a search by label, code or Hungarian name, including variants such as paused squat.
 
+    Sets saved before codes existed have none, so it is derived here from an exactly known label.
     Compared in Python, because SQLite ignores case only for ASCII letters.
     """
+    code = code or exercise_code(label)
     title = Exercise(code).label if code else ""
     return (any(_key(query) in _key(name) for name in (label, code, title))
         or bool(code) and exercise_code(query) == code)

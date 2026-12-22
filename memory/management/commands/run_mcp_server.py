@@ -16,6 +16,8 @@ It shows only the last {mcp_tools.RECENT_SESSIONS} sessions; older_session_count
 For older training or a trend, call get_training_history. Limit it to one exercise or a date range when the
 question allows, and continue with next_offset until it is null or the question is answered. Never conclude
 from recent_sessions alone that something was not trained, and say which dates you looked at.
+An exercise search returns unmatched_exercises, the athlete's labels it left out. If one of them may belong to the
+question (e.g. "RDL" for deadlift), tell the coach it is not included, and search for it too if it is needed.
 
 Memory must stay small and useful. Only store durable, coaching-relevant facts that will matter
 in later weeks: pain or injury, a recurring technique issue, a preference, a schedule/equipment
@@ -74,7 +76,8 @@ def build_server(coach):
 
         date_from, date_to: optional inclusive ISO dates (YYYY-MM-DD). exercise: optional part of a name or code,
         in Hungarian or English; variants match too (squat also finds paused squat) and only matching sets are
-        returned. total counts every match. Pass next_offset as offset for the next page; null means the last page.
+        returned; unmatched_exercises lists the athlete's other labels, which are not in the result. total counts
+        every match. Pass next_offset as offset for the next page; null means the last page.
         """
         return await run(mcp_tools.get_training_history, athlete_id, date_from, date_to, exercise, offset)
 

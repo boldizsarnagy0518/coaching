@@ -147,21 +147,26 @@ def get_training_history(coach, athlete_id, date_from=None, date_to=None, exerci
         sessions = sessions.filter(scheduled_date__gte=start)
     if end:
         sessions = sessions.filter(scheduled_date__lte=end)
-    known, size = None, HISTORY_PAGE
+    labels, size = None, HISTORY_PAGE
     if exercise and exercise.strip():
         pairs = set(sets.filter(session__plan__athlete=athlete).order_by().values_list("exercise", "exercise_code"))
-        sets = sets.filter(exercise__in={label for label, code in pairs if names_exercise(exercise, label, code)})
+        labels = {label for label, _ in pairs}
+        matched = {label for label, code in pairs if names_exercise(exercise, label, code)}
+        sets = sets.filter(exercise__in=matched)
         sessions = sessions.filter(pk__in=sets.filter(session__plan__athlete=athlete).values("session_id"))
-        known, size = sorted({label for label, _ in pairs}), EXERCISE_HISTORY_PAGE
+        size = EXERCISE_HISTORY_PAGE
     total = sessions.count()
     page = sessions.prefetch_related(Prefetch("sets", queryset=sets), "sets__performance__corrections")
     shown = [_session_dict(session) for session in page[offset:offset + size]]
     following = offset + len(shown)
     result = {"athlete": {"id": athlete.pk, "name": athlete.name}, "total": total, "sessions": shown,
         "next_offset": following if shown and following < total else None}
-    if known is not None and not total:
-        # A misspelled name must not read as "this was never trained".
-        result["known_exercises"] = known
+    if labels is not None:
+        # The same lift can be logged under a label the vocabulary does not know, so name what was left out.
+        result["unmatched_exercises"] = sorted(labels - matched)
+        if not total:
+            # A misspelled name must not read as "this was never trained".
+            result["known_exercises"] = sorted(labels)
     return result
 
 

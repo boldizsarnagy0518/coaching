@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from training import plan_changes
 from training.models import Athlete, PlannedSet, SetLog, TrainingPlan, TrainingSession
+from training.prescriptions import ALIASES, Exercise, names_exercise
 
 from . import mcp_tools, services
 from .management.commands.run_mcp_server import build_server
@@ -377,6 +378,78 @@ class TrainingHistoryTests(TestCase):
         self.assertEqual(unknown["known_exercises"], ["Guggolás", "Szünetes guggolás", "Érintéses fekvenyomás"])
         self.assertNotIn("known_exercises", self.history(exercise="squat"))
 
+    def add_uncoded_history(self):
+        """Sets saved before exercise codes existed, next to a coded one."""
+        sets = [("Szünetes guggolás", "paused_squat", 91), ("Szünetes guggolás", "", 92), ("Pause squat", "", 93),
+            ("GUGGOLÁS", "", 94), ("Front squat elölguggolás", "", 95), ("RDL", "", 96)]
+        return [self.add_session(self.today - timedelta(days=500 + n), item) for n, item in enumerate(sets)]
+
+    def test_search_finds_sets_saved_without_a_code(self):
+        athlete = Athlete.objects.create(coach=self.coach, name="Szintetikus B")
+        plan = TrainingPlan.objects.create(athlete=athlete, title="Régi és új blokk")
+        # Older sets have no code. A label that is spelled the same as a coded one would hide the gap.
+        for days, label, code in [(400, "Guggolás", ""), (7, "Squat", "squat")]:
+            session = TrainingSession.objects.create(plan=plan, title="Edzés",
+                scheduled_date=self.today - timedelta(days=days))
+            PlannedSet.objects.create(session=session, exercise=label, exercise_code=code, reps=5, weight_kg=90)
+        for query in ("squat", "guggolás", "back squat"):
+            with self.subTest(query=query):
+                found = mcp_tools.get_training_history(self.coach, athlete.pk, exercise=query)
+                self.assertEqual([s["sets"][0]["exercise"] for s in found["sessions"]], ["Squat", "Guggolás"])
+                self.assertEqual((found["total"], found["unmatched_exercises"]), (2, []))
+        self.assertEqual(PlannedSet.objects.get(session__plan=plan, exercise="Guggolás").exercise_code, "")
+
+    def test_names_of_one_exercise_find_the_same_sets(self):
+        paused, uncoded, alias, plain, front, _ = (s.pk for s in self.add_uncoded_history())
+        until = (self.today - timedelta(days=500)).isoformat()
+        for queries, expected in [
+            (("squat", "guggolás"), [paused, uncoded, alias, plain, front]),
+            (("paused squat", "paused_squat", "pause squat", "szünetes guggolás"), [paused, uncoded, alias]),
+            (("back squat",), [plain]),
+        ]:
+            for query in queries:
+                with self.subTest(query=query):
+                    self.assertEqual(self.ids(exercise=query, date_to=until), expected)
+
+    def test_code_and_hungarian_name_agree_on_every_known_label(self):
+        for code, title in Exercise.choices:
+            by_code, by_title = ({label for label in ALIASES if names_exercise(query, label, "")}
+                for query in (code, title))
+            with self.subTest(code=code):
+                self.assertEqual(by_code, by_title)
+                self.assertLessEqual({label for label, known in ALIASES.items() if known == code}, by_code)
+
+    def test_search_names_the_labels_it_left_out(self):
+        self.add_uncoded_history()
+        self.add_session(self.today - timedelta(days=3), ("Felhúzás", "deadlift", 150))
+        for query, expected in [
+            ("squat", ["Felhúzás", "RDL"]),
+            # An unknown label is reported, not guessed to be a deadlift.
+            ("deadlift", ["Front squat elölguggolás", "GUGGOLÁS", "Guggolás", "Pause squat", "RDL",
+                "Szünetes guggolás"]),
+            ("back squat", ["Felhúzás", "Front squat elölguggolás", "Pause squat", "RDL", "Szünetes guggolás"]),
+        ]:
+            with self.subTest(query=query):
+                found = self.history(exercise=query)
+                self.assertGreater(found["total"], 0)
+                self.assertEqual(found["unmatched_exercises"], expected)
+        self.assertEqual(self.history(exercise="rdl")["total"], 1)
+        self.assertNotIn("unmatched_exercises", self.history())
+
+    def test_search_never_shows_labels_of_other_athletes(self):
+        second = Athlete.objects.create(coach=self.coach, name="Szintetikus B")
+        for coach, athlete in [(self.other, self.foreign), (self.coach, second)]:
+            plan = TrainingPlan.objects.create(athlete=athlete, title="Másik blokk")
+            session = TrainingSession.objects.create(plan=plan, title="Edzés", scheduled_date=self.today)
+            for label in ("Guggolás", "Idegen gyakorlat"):
+                PlannedSet.objects.create(session=session, exercise=label, reps=5, weight_kg=60)
+            found = mcp_tools.get_training_history(coach, athlete.pk, exercise="squat")
+            self.assertEqual((found["total"], found["unmatched_exercises"]), (1, ["Idegen gyakorlat"]))
+        found = self.history(exercise="squat")
+        self.assertEqual((found["total"], found["unmatched_exercises"]), (23, []))
+        with self.assertRaises(ValueError):
+            mcp_tools.get_training_history(self.coach, self.foreign.pk, exercise="squat")
+
     def test_history_shows_corrections_and_skipped_sessions(self):
         old = self.sessions[0]
         plan_changes.correct_set(self.coach, old.sets.get(), expected_revision=0, reason="Elírás", reps=3,
@@ -399,6 +472,8 @@ class TrainingHistoryTests(TestCase):
         server = build_server(self.coach)
         tool = {t.name: t for t in async_to_sync(server.list_tools)()}["get_training_history"]
         self.assertTrue(tool.annotations.readOnlyHint)
+        for text in (server.instructions, tool.description):
+            self.assertIn("unmatched_exercises", text)
         result = async_to_sync(server.call_tool)("get_training_history",
             {"athlete_id": self.athlete.pk, "exercise": "squat", "offset": 20})
         self.assertIn("100.00 kg x 5", str(result))
