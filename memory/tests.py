@@ -1,6 +1,7 @@
 from datetime import date
 
 from asgiref.sync import async_to_sync
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -114,12 +115,27 @@ class MemoryRuleTests(TestCase):
             services.create_memory(self.coach, self.athlete, entry("Teljesen más új megfigyelés",
                 category="goal", reason="Hosszabb távon is releváns"), MemorySource.AI_PROPOSAL)
 
+        self.assertFalse(mcp_tools.save_memory_on_coach_request(self.coach, self.athlete.pk,
+            "goal", "További javaslat erre a hétre")["saved"])
+
+    def test_invalid_source_and_category_never_reach_the_log(self):
+        with self.assertLogs("coaching.events") as events:
+            for category, source in [("goal", "private-source"), ("private-category", MemorySource.COACH)]:
+                with self.assertRaises(services.MemoryRuleError):
+                    services.create_memory(self.coach, self.athlete, entry(category=category), source)
+        self.assertNotIn("private", str(events.output))
+        with self.assertRaises(services.MemoryRuleError):
+            services.create_memory(self.coach, self.athlete, entry("!" * 18), MemorySource.COACH)
+        self.assertFalse(AthleteMemory.objects.exists())
+
     def test_resolve_and_reactivate(self):
         memory = services.create_memory(self.coach, self.athlete, entry(), MemorySource.COACH)
         services.resolve(self.coach, memory)
         services.create_memory(self.coach, self.athlete, entry(), MemorySource.COACH)  # resolved is not a duplicate
         with self.assertRaises(PermissionError):
             services.reactivate(self.other, memory)
+        with self.assertRaises(services.DuplicateMemoryError):
+            services.reactivate(self.coach, memory)
 
 
 class MemoryViewTests(TestCase):
@@ -152,7 +168,7 @@ class MemoryViewTests(TestCase):
         self.assertContains(self.client.get(self.url), "Jóváhagyásra váró javaslatok (1)")
         self.assertEqual(self.client.get(reverse("memory-review", args=[memory.pk, "approve"])).status_code, 405)
         self.assertEqual(self.client.post(reverse("memory-review", args=[memory.pk, "delete"])).status_code, 404)
-        self.client.post(reverse("memory-review", args=[memory.pk, "approve"]))
+        self.client.post(reverse("memory-review", args=[memory.pk, "approve"]), {"expected_revision": 0})
         memory.refresh_from_db()
         self.assertEqual(memory.status, MemoryStatus.ACTIVE)
 
@@ -205,7 +221,7 @@ class McpToolTests(TestCase):
         self.assertEqual(proposal["memory"]["status"], MemoryStatus.PROPOSED)
         saved = mcp_tools.save_memory_on_coach_request(self.coach, self.athlete.pk, "goal",
             "Márciusi országos bajnokság a fő cél")
-        self.assertEqual(saved["memory"]["status"], MemoryStatus.ACTIVE)
+        self.assertEqual(saved["memory"]["status"], MemoryStatus.PROPOSED)
         self.assertEqual(saved["memory"]["source"], MemorySource.AI_COACH_REQUEST)
 
     def test_server_exposes_tools_end_to_end(self):
@@ -215,6 +231,11 @@ class McpToolTests(TestCase):
             "save_memory_on_coach_request", "propose_session_change", "propose_reschedule"})
         result = async_to_sync(server.call_tool)("list_athletes", {})
         self.assertIn("Szintetikus", str(result))
+        result = async_to_sync(server.call_tool)("save_memory_on_coach_request",
+            {"athlete_id": self.athlete.pk, "category": "goal", "content": "Synthetic goal for January"})
+        self.assertIn("proposed", str(result))
+        self.assertEqual(AthleteMemory.objects.get(content="Synthetic goal for January").status, "proposed")
+        self.assertFalse(admin.site.is_registered(AthleteMemory))
 
 
 class MemoryEditTests(TestCase):
@@ -250,11 +271,55 @@ class MemoryEditTests(TestCase):
         self.client.force_login(self.coach)
         url = reverse("memory-edit", args=[self.memory.pk])
         self.assertContains(self.client.get(url), "Jobb térd fáj mély guggolásnál")
-        response = self.client.post(url, {"category": PAIN, "content": "Jobb térd csak 140 kg felett fáj",
+        response = self.client.post(url, {"expected_revision": 0, "category": PAIN, "content": "Jobb térd csak 140 kg felett fáj",
             "observed_on": "2026-10-17"}, follow=True)
         self.assertContains(response, "szerkesztve")
-        response = self.client.post(url, {"category": PAIN, "content": "Bal váll húzódik fekvenyomás alján",
+        response = self.client.post(url, {"expected_revision": 1, "category": PAIN, "content": "Bal váll húzódik fekvenyomás alján",
             "observed_on": "2026-10-17"})
         self.assertContains(response, "Már van hasonló bejegyzés")
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_request_needs_review_of_the_current_wording(self):
+        result = mcp_tools.save_memory_on_coach_request(self.coach, self.athlete.pk, "goal", "Decemberi tesztverseny")
+        proposal = AthleteMemory.objects.get(pk=result["memory"]["id"])
+        stale = AthleteMemory.objects.get(pk=proposal.pk)
+        self.assertFalse(mcp_tools.search_memories(self.coach, "Decemberi"))
+        services.update_memory(self.coach, proposal, entry("Januári tesztverseny", category="goal"))
+        with self.assertRaises(services.MemoryRuleError):
+            services.approve(self.coach, stale)
+        self.client.force_login(self.coach)
+        url = reverse("memory-review", args=[proposal.pk, "approve"])
+        for data in ({}, {"expected_revision": 0}):
+            self.client.post(url, data)
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, MemoryStatus.PROPOSED)
+        self.client.post(url, {"expected_revision": 1})
+        with self.assertRaises(services.MemoryRuleError):
+            services.reject(self.coach, proposal)
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, MemoryStatus.ACTIVE)
+        services.resolve(self.coach, proposal)
+        services.reactivate(self.coach, proposal)
+        revisions = list(proposal.revisions.order_by("number"))
+        self.assertEqual(revisions[0].previous_fields["content"], "Decemberi tesztverseny")
+        self.assertEqual([r.after_status for r in revisions], ["proposed", "active", "resolved", "active"])
+        self.assertTrue(all(r.actor == self.coach for r in revisions))
+        url = reverse("athlete-memory", args=[self.athlete.pk])
+        self.assertContains(self.client.get(url), "Korábbi szöveg · Decemberi tesztverseny")
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_old_edit_form_and_cached_ownership_cannot_overwrite(self):
+        self.client.force_login(self.coach)
+        services.update_memory(self.coach, self.memory, entry("Pénteki technikai gyakorlás"))
+        self.client.post(reverse("memory-edit", args=[self.memory.pk]), {"category": PAIN,
+            "content": "Elavult változat", "observed_on": "2026-10-17", "expected_revision": 0})
+        self.memory.refresh_from_db()
+        self.assertEqual(self.memory.content, "Pénteki technikai gyakorlás")
+        Athlete.objects.filter(pk=self.athlete.pk).update(coach=self.other)
+        with self.assertRaises(PermissionError):
+            services.create_memory(self.coach, self.athlete, entry(), MemorySource.COACH)
+        with self.assertRaises(PermissionError):
+            services.resolve(self.coach, self.memory)
+        self.assertEqual(self.memory.revisions.count(), 1)

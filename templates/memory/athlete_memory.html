@@ -10,9 +10,10 @@
 <p class="muted">{{ memory.get_category_display }} · {{ memory.get_source_display }} · <span class="num">{{ memory.observed_on|date:'Y. m. d.' }}</span></p>
 {% if memory.reason %}<p class="muted">Indoklás: {{ memory.reason }}</p>{% endif %}
 {% if memory.possible_duplicate_of %}<p class="notice warning">Lehetséges ismétlés – erről már van bejegyzés: „{{ memory.possible_duplicate_of.content }}”. Ha ugyanaz a probléma, utasítsd el, vagy szerkeszd a meglévőt.</p>{% endif %}
-<div class="actions"><form method="post" action="{% url 'memory-review' memory.pk 'approve' %}">{% csrf_token %}<button type="submit">Jóváhagyás</button></form>
+{% include "memory/revisions.html" %}
+<div class="actions"><form method="post" action="{% url 'memory-review' memory.pk 'approve' %}">{% csrf_token %}<input type="hidden" name="expected_revision" value="{{ memory.revision }}"><button type="submit">Jóváhagyás</button></form>
 <a class="button quiet" href="{% url 'memory-edit' memory.pk %}">Szerkesztés</a>
-<form method="post" action="{% url 'memory-review' memory.pk 'reject' %}">{% csrf_token %}<button class="quiet" type="submit">Elutasítás</button></form></div>
+<form method="post" action="{% url 'memory-review' memory.pk 'reject' %}">{% csrf_token %}<input type="hidden" name="expected_revision" value="{{ memory.revision }}"><button class="quiet" type="submit">Elutasítás</button></form></div>
 </div>{% endfor %}</section>{% endif %}
 
 <h2>Aktív emlékek</h2>
@@ -20,7 +21,8 @@
 {% for memory in items %}<div class="memory-item">
 <p><strong>{{ memory.content }}</strong>{% if memory.exercise %} · {{ memory.exercise }}{% endif %}</p>
 <p class="muted"><span class="num">{{ memory.observed_on|date:'Y. m. d.' }}</span> · {{ memory.get_source_display }}{% if memory.edited_at %} · szerkesztve {{ memory.edited_at|date:'Y. m. d.' }}{% endif %}{% if memory.reason %} · {{ memory.reason }}{% endif %}</p>
-<div class="actions"><a class="button quiet" href="{% url 'memory-edit' memory.pk %}">Szerkesztés</a><form method="post" action="{% url 'memory-review' memory.pk 'resolve' %}">{% csrf_token %}<button class="quiet" type="submit">Lezárás</button></form></div>
+{% include "memory/revisions.html" %}
+<div class="actions"><a class="button quiet" href="{% url 'memory-edit' memory.pk %}">Szerkesztés</a><form method="post" action="{% url 'memory-review' memory.pk 'resolve' %}">{% csrf_token %}<input type="hidden" name="expected_revision" value="{{ memory.revision }}"><button class="quiet" type="submit">Lezárás</button></form></div>
 </div>{% endfor %}</section>
 {% empty %}<p class="empty">Még nincs aktív bejegyzés.</p>{% endfor %}
 
@@ -30,6 +32,7 @@
 {% if resolved %}<details><summary>Lezárt bejegyzések ({{ resolved|length }})</summary>
 {% for memory in resolved %}<div class="memory-item"><p>{{ memory.get_category_display }}: {{ memory.content }}</p>
 <p class="muted"><span class="num">{{ memory.observed_on|date:'Y. m. d.' }}</span> · lezárva {{ memory.reviewed_at|date:'Y. m. d.' }}</p>
-<form method="post" action="{% url 'memory-review' memory.pk 'reactivate' %}">{% csrf_token %}<button class="quiet" type="submit">Újra aktív</button></form></div>
+{% include "memory/revisions.html" %}
+<form method="post" action="{% url 'memory-review' memory.pk 'reactivate' %}">{% csrf_token %}<input type="hidden" name="expected_revision" value="{{ memory.revision }}"><button class="quiet" type="submit">Újra aktív</button></form></div>
 {% endfor %}</details>{% endif %}
 {% endblock %}

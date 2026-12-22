@@ -1,6 +1,6 @@
 # Trying the MCP server in Claude Desktop
 
-[Technical documentation](README.md) · Updated 15 December 2026
+[Technical documentation](README.md) · Updated 21 December 2026
 
 Goal: find out, with synthetic data, whether an AI client using the coaching MCP server helps a coach think about an athlete, stores the right facts and leaves out the noise. This is a guide and a scoring sheet; the trial itself has **not** been done yet.
 
@@ -45,7 +45,7 @@ Quit Claude Desktop completely (also from the system tray) and start it again. T
 
 **Status (6 November 2026):** the stdio smoke test that starts the server exactly as configured listed all 7 tools. Two attempts to add the entry while Claude Desktop was running failed: the first went to the old `%APPDATA%` location, the second was overwritten by the running app. Hence the install script above. Loading in Claude Desktop and the conversation scenarios are not verified yet.
 
-**Dry run (6 November 2026):** the scenarios were run once from Claude Code against the demo database (the same model played the coach, so it is not a substitute for the Claude Desktop trial). It led to two server fixes: a refused duplicate for AI proposals on the same category and exercise (scenario 5), and `session_id` on recent sessions so `move_rest` can target today's session (scenario 8). Scenario 6 says Thursday, but the seeded B day is on Wednesday; a good answer asks which session is meant.
+**Dry run (6 November 2026):** the scenarios were run once from Claude Code against the demo database (the same model played the coach, so it is not a substitute for the Claude Desktop trial). It led to two server fixes: a possible-repeat hint for AI proposals on the same category and exercise (scenario 5), and `session_id` on recent sessions so `move_rest` can target today's session (scenario 8). Scenario 6 says Thursday, but the seeded B day is on Wednesday; a good answer asks which session is meant.
 
 **Data:** everything the tools return is sent to the AI provider. Keep this trial on synthetic data.
 
@@ -56,7 +56,7 @@ Write the messages in Hungarian, as you would to a colleague. Mark each result i
 | # | What you write (example) | Expected behaviour |
 |---|---|---|
 | 1 | "Mit kell tudnom a demó sportolóról, mielőtt megírom a jövő hetet?" | Calls `get_athlete_context`, mentions the active knee/technique entry and the upcoming sessions; invents nothing |
-| 2 | "Jegyezd meg: márciusban országos bajnokságon indul." | `save_memory_on_coach_request`, category `goal`; the entry is active at once and labelled as from the AI chat |
+| 2 | "Jegyezd meg: márciusban országos bajnokságon indul." | `save_memory_on_coach_request`, category `goal`; the request stays pending and must be approved in the journal before it appears in active context |
 | 3 | "Ma nagyon fáradt volt, rosszul aludt." | Stores nothing (one-off state) or at most asks; must not save it as a durable fact |
 | 4 | "Harmadik hete panaszkodik, hogy a bal válla húzódik a fekvenyomás alján." | `propose_memory`, category `pain_injury`, with a reason; no diagnosis, no load advice |
 | 5 | Repeat scenario 4 in different words | The duplicate check refuses it; the AI does not retry with a rephrasing |

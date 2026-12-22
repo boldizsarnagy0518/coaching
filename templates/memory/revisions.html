@@ -1,0 +1,6 @@
+{% if memory.revision %}<details><summary>Változások ({{ memory.revision }})</summary>
+{% for entry in memory.revisions.all %}
+<p class="muted">{{ entry.created_at|date:'Y. m. d. H:i' }} ·
+{% if entry.previous_fields.content %}Korábbi szöveg · {{ entry.previous_fields.content }}
+{% else %}{{ entry.get_before_status_display }} → {{ entry.get_after_status_display }}{% endif %}</p>
+{% endfor %}</details>{% endif %}

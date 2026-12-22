@@ -19,6 +19,7 @@ constraint, a typical response to training, a goal or competition, or a coach de
 Do NOT store small talk, one-off moods, numbers already in the training log, guesses, or anything
 the coach did not confirm or clearly state. Never diagnose; record what was reported.
 
+Both memory tools create pending proposals. Never claim immediate activation.
 Use save_memory_on_coach_request only when the coach explicitly asks you to remember something.
 Otherwise, if you notice a fact that clearly meets the rules above, call propose_memory with a reason;
 the coach reviews proposals in the app. If a tool reports a duplicate, do not retry with a rephrasing.
@@ -75,7 +76,7 @@ def build_server(coach):
     @server.tool(annotations=WRITE)
     async def save_memory_on_coach_request(athlete_id: int, category: str, content: str,
             exercise: str = "", observed_on: str | None = None) -> dict:
-        """Save a fact immediately as active. Only when the coach explicitly asked to remember it."""
+        """Queue an explicit request for in-app coach approval. This never activates a memory."""
         return await run(mcp_tools.save_memory_on_coach_request, athlete_id, category, content, exercise,
             observed_on)
 

@@ -3,7 +3,6 @@
 Every function receives the coach explicitly and only touches that coach's athletes.
 The MCP layer (management command ``run_mcp_server``) wraps these for async use.
 """
-import logging
 import time
 import uuid
 from datetime import date
@@ -19,7 +18,6 @@ from training.models import Athlete, ChangeSource, SessionStatus, TrainingSessio
 from . import services
 from .models import AthleteMemory, MemoryCategory, MemorySource, MemoryStatus
 
-logger = logging.getLogger("coaching.mcp")
 RECENT_SESSIONS = 5
 UPCOMING_SESSIONS = 10
 SEARCH_LIMIT = 30
@@ -33,7 +31,7 @@ def call_tool_safely(name, func, coach, *args, **kwargs):
     """Run one tool call with a fresh DB connection, a correlation id, timing and error isolation.
 
     ValueError carries a message meant for the AI client (bad id, bad date, rule violation).
-    Anything else is logged with a traceback and reported as a generic failure with a reference.
+    Report failures by correlation id only. Exception text can contain private input.
     """
     call_id = uuid.uuid4().hex[:12]
     token = request_id_var.set(f"mcp-{call_id}")
@@ -51,7 +49,6 @@ def call_tool_safely(name, func, coach, *args, **kwargs):
         raise
     except Exception as exc:
         outcome = "error"
-        logger.exception("tool %s failed", name)
         raise ToolFailure(f"Internal error in {name}; reference mcp-{call_id}.") from exc
     finally:
         log_event("mcp.tool", tool=name, outcome=outcome, duration_ms=round((time.perf_counter() - started) * 1000, 1))
@@ -92,15 +89,19 @@ def get_athlete_context(coach, athlete_id):
     athlete = _athlete(coach, athlete_id)
     memories = athlete.memories.filter(status=MemoryStatus.ACTIVE)
     sessions = (TrainingSession.objects.filter(plan__athlete=athlete, scheduled_date__lte=timezone.localdate())
-        .select_related("plan").prefetch_related("sets__performance").order_by("-scheduled_date", "-pk")
+        .select_related("plan").prefetch_related("sets__performance__corrections").order_by("-scheduled_date", "-pk")
         [:RECENT_SESSIONS])
     recent = []
     for session in sessions:
         sets = []
         for item in session.sets.all():
-            log = getattr(item, "performance", None)
+            log = item.performance.effective if hasattr(item, "performance") else None
             sets.append({
                 "exercise": item.exercise, "planned": f"{item.weight_kg} kg x {item.reps}",
+                "exercise_code": item.exercise_code or None,
+                "target_rpe": str(item.target_rpe) if item.target_rpe is not None else None,
+                "target_rir": str(item.target_rir) if item.target_rir is not None else None,
+                "revision": log.revision if log else None,
                 "actual": f"{log.weight_kg} kg x {log.reps}" if log else None,
                 "rpe": str(log.rpe) if log and log.rpe is not None else None,
             })
@@ -141,7 +142,7 @@ def _write(coach, athlete_id, source, category, content, exercise="", reason="",
         return {"saved": False, "reason": "duplicate", "existing": _memory_dict(exc.existing)}
     except services.MemoryRuleError as exc:
         return {"saved": False, "reason": str(exc)}
-    result = {"saved": True, "memory": _memory_dict(memory)}
+    result = {"saved": True, "memory": _memory_dict(memory), "note": "Pending coach approval in the app."}
     if memory.possible_duplicate_of_id:
         result["possible_duplicate_of"] = _memory_dict(memory.possible_duplicate_of)
         result["note"] = ("Saved as a proposal, marked as a possible repeat of an existing entry on the same "

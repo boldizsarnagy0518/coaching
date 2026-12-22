@@ -30,7 +30,7 @@ class MemoryStatus(models.TextChoices):
 
 class MemorySource(models.TextChoices):
     COACH = "coach", "Edző, közvetlenül"
-    AI_COACH_REQUEST = "ai_coach_request", "AI-chat, az edző kérésére"
+    AI_COACH_REQUEST = "ai_coach_request", "AI-chat, jelzett edzői kérés"
     AI_PROPOSAL = "ai_proposal", "AI-javaslat"
 
 
@@ -49,7 +49,8 @@ class AthleteMemory(models.Model):
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="+", null=True, blank=True,
         on_delete=models.PROTECT)
     reviewed_at = models.DateTimeField(null=True, blank=True)
-    # Last manual edit by the coach; the previous wording is not kept.
+    revision = models.PositiveIntegerField(default=0, editable=False)
+    # Legacy last-edit fields remain available for existing entries.
     edited_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="+", null=True, blank=True,
         on_delete=models.PROTECT)
     edited_at = models.DateTimeField(null=True, blank=True)
@@ -67,3 +68,21 @@ class AthleteMemory(models.Model):
 
     def __str__(self):
         return f"{self.athlete} · {self.get_category_display()}: {self.content[:40]}"
+
+
+class MemoryRevision(models.Model):
+    """Previous wording on edits and a transition ledger for decisions from this migration onward."""
+    memory = models.ForeignKey(AthleteMemory, related_name="revisions", on_delete=models.PROTECT)
+    number = models.PositiveIntegerField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+    before_status = models.CharField(max_length=10, choices=MemoryStatus.choices)
+    after_status = models.CharField(max_length=10, choices=MemoryStatus.choices)
+    previous_fields = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-number"]
+        constraints = [models.UniqueConstraint(fields=["memory", "number"], name="memory_revision_number")]
+
+    def __str__(self):
+        return f"#{self.memory_id} v{self.number}"
