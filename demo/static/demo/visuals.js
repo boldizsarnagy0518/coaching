@@ -25,8 +25,10 @@ const paths = {
     sort: "m4 9 4-4 4 4m-4-4v14m4-4 4 4 4-4m-4 4V5",
 };
 export const icon = key => `<svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="${paths[key]}"/></svg>`;
-export const date = d => new Date(d).toLocaleDateString("en-GB", {day:"numeric",month:"short",timeZone:"UTC"});
-export const weekday = d => new Date(d).toLocaleDateString("en-GB", {weekday:"short",timeZone:"UTC"});
+const dayMonth = new Intl.DateTimeFormat("en-GB", {day:"numeric",month:"short",timeZone:"UTC"});
+const dayName = new Intl.DateTimeFormat("en-GB", {weekday:"short",timeZone:"UTC"});
+export const date = d => dayMonth.format(new Date(d));
+export const weekday = d => dayName.format(new Date(d));
 export function range(week) {
     const start = week.all[0].date;
     const end = new Date(Date.parse(start) + 6*86400000).toISOString().slice(0, 10);
@@ -72,7 +74,8 @@ export function chart(series, table = false) {
     const change = !last ? "No matching triples" : gap ? `Last match · ${date(last.date)}` :
         valid.length === 1 ? "One matching set" : `${signed(delta)} kg since ${date(valid[0].date)}`;
     const summary = `<div class="trend-value"><strong>${last?.kg ?? "—"} <small>kg</small></strong>
-        <span>${change}</span></div>`;
+        <span>${change}</span>
+        ${!table && last && valid.length < series.length ? '<span class="gap-key">× No match</span>' : ""}</div>`;
     const label = p => p.kg === null ? "No match" : p.kg + " kg";
     if (table || !last) {
         return summary + `<div class="values">${series.map(p => `<button data-row="${p.ref.row}">
@@ -88,22 +91,19 @@ export function chart(series, table = false) {
         `${series[i-1]?.kg == null ? "M" : "L"}${x(i)} ${y(kg)}`).join(" ");
     const points = series.map((p,i) => {
         const {date:day,kg,ref} = p;
-        const adjacent = [series[i-1]?.kg,series[i+1]?.kg].filter(v => v != null);
-        const below = kg !== null && y(kg) < 74 && Math.max(...adjacent) > kg && Math.min(...adjacent) >= kg;
+        const dayLabel = date(day);
         const align = x(i) < 33 ? "start" : x(i) > 67 ? "end" : "middle";
         const skip = series.length > 4 && i % 2 && i !== series.length-1 ||
             series.length > 5 && i === series.length-2 && series.length % 2 === 0;
         return `<button type="button" class="point ${kg===null?"gap":p===last?"last":""} ${align}"
-            style="--height:${kg===null?50:y(kg)}%" data-row="${ref.row}"
-            aria-label="${date(day)} ${kg === null ? "N/A · No match" : label(p)}, open row ${ref.row}">
+            ${kg === null ? "" : `style="--height:${y(kg)}%"`} data-row="${ref.row}"
+            aria-label="${dayLabel} ${kg === null ? "N/A · No match" : label(p)}, open row ${ref.row}">
             <span class="dot"></span>
-            <span class="tick ${skip?"skip":""}">${date(day)}</span>
-            <span class="load${below?" below":""}">${kg ?? "N/A"}</span>
-            <span class="tip" aria-hidden="true">${date(day)} · ${label(p)}<small>Set 1 · Row ${ref.row}</small></span></button>`;
+            <span class="tick ${skip?"skip":""}">${dayLabel}</span>
+            <span class="tip" aria-hidden="true">${dayLabel} · ${label(p)}<small>Set 1 · Row ${ref.row}</small></span></button>`;
     }).join("");
     return summary + `<div class="plot">${axes}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <path vector-effect="non-scaling-stroke" d="${commands}"/>
-        </svg><div class="points">${points}</div></div>` +
-        (valid.length < series.length ? '<p class="gap-key">× No matching set. Select a gap to inspect the log.</p>' : "");
+        </svg><div class="points">${points}</div></div>`;
 }

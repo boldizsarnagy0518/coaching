@@ -45,7 +45,28 @@ The old overview gave completion and each exception similar prominence. With 94%
 
 A spreadsheet-style expanding ledger kept rows familiar but shifted the next athlete out of place. A trend-first layout gave more room to history but hid missing reports. The split view supports quick changes of athlete while keeping the session evidence in a consistent place.
 
+## Local refinement · 20 December 2026
+
+A quieter list and a condensed sports treatment were compared using the same week. Removing the roster rules helped group each name with its finding. Thin dividers still help link session dates and RPE deltas across the wide table. Geist keeps the numbers legible. Barlow Condensed stays in the wordmark. The slanted marks show which of four sessions needs attention. At 390 × 844 the queue now starts at y = 248 instead of 325, showing eight complete rows instead of six.
+
+The latest measured point stays highlighted. Other values appear on hover, focus or in the list. An unmatched week no longer sits midway up the weight axis. Its × below the scale and the corresponding date both open the source record. The control and tab transitions are interruptible. The view updates synchronously and skips motion when requested.
+
 ## Browser checks
+
+Chrome 159, 20 December 2026. A local comparison used the synthetic eighth week, normal motion, a 1440 × 900 viewport and 60 scripted selections over the first five pending athletes. Each selection ran on the next animation frame. Video recording was separate. The table gives the median of three runs of each version. The baseline was commit `9917c9e`.
+
+| Per run | Before | Refined |
+|---|---:|---:|
+| Median synchronous click handling | 30.8 ms | 9.5 ms |
+| 95th percentile click handling | 39.2 ms | 13.2 ms |
+| Roster buttons removed | 600 | 0 |
+| Layout passes | 179 | 120 |
+| Frame intervals over 25 ms | 56 | 3 |
+| Observed layout shift sum during the sequence | 0.0041 | 0 |
+
+Click timing ends when the handler returns. Frame intervals come from `requestAnimationFrame` and only indicate scheduling gaps. These measurements depend on the machine and exclude input latency and display presentation. No production traffic or customer data was used.
+
+The [optional browser suite](../demo/review.browser.mjs) passed. The wider interaction review included completing all ten tasks, invalid and corrected CSV files, isolated tabs, source return, 12 responsive detail sizes and 31 header widths in each theme. Eight automated accessibility scans found no violations. The contrast scan could not assess a clipped roster name and an active counter automatically. Scrolling the name fully into view cleared its finding. Computed counter text contrast against the roster surface was 6.4 to 1 in the light theme and 14.6 to 1 in the dark theme. No accessibility certification is implied.
 
 On 19 December 2026 the standalone SetPrism header was checked at 31 widths from 320 to 1920 CSS pixels in both themes. At 680 px the navigation had shared the same space as the demo disclosure. Keeping the second row fixed resolved that collision. The training log and demo disclosure were opened again on both sides of the breakpoint. The [sharing image](screenshots/setprism/sharing.png) uses a wider viewport to include the wordmark and full graph in a landscape preview.
 

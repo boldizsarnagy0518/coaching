@@ -25,10 +25,30 @@ function roster() {
         return !state.kind || a.flags.some(f => matchesFlag(f, state.kind));
     }).sort((a,b) => comparePeople(state.sort, a,b));
 }
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const transitions = new WeakMap();
+function reveal(node, distance = 0) {
+    if (reduced.matches || !node.animate) return;
+    transitions.get(node)?.cancel();
+    transitions.set(node, node.animate(
+        [{opacity:0.65, translate:`0 ${distance}px`}, {opacity:1, translate:"0 0"}],
+        {duration:155, easing:"cubic-bezier(.2,.7,.25,1)", id:"reveal"}
+    ));
+}
+
 function modal(title, body) {
     el("modal-title").textContent = title;
     el("content").innerHTML = body;
-    dialog.showModal();
+    if (!dialog.open) {
+        // Reserve the existing scrollbar only on systems where hiding it would shift the page.
+        if (document.documentElement.clientWidth < window.innerWidth) {
+            document.documentElement.style.scrollbarGutter = "stable";
+        }
+        dialog.showModal();
+    } else {
+        el("close").focus({preventScroll:true});
+        reveal(el("content"), 3);
+    }
     dialog.scrollTop = 0;
 }
 let timer;
@@ -64,7 +84,7 @@ function renderRoster(list) {
         b.setAttribute("aria-pressed", state.filter === b.dataset.filter);
         b.querySelector("b").textContent = counts[b.dataset.filter];
     });
-    el("find").value = state.query;
+    if (el("find").value !== state.query) el("find").value = state.query;
     el("active-filter").innerHTML = ["kind","sort"].map(key => {
         el(key).value = state[key];
         el(key).parentNode.classList.toggle("active",!!state[key]);
@@ -72,26 +92,47 @@ function renderRoster(list) {
     }).join("");
     const empty = state.query || state.kind ? "No athletes match these filters." :
         state.filter === "reviewed" ? "No athletes reviewed yet." : "No pending reviews this week.";
-    el("roster").innerHTML = list.map(a => {
-        const f = reason(a, state.kind);
-        return `<button data-athlete="${a.id}" class="athlete" aria-pressed="${state.athlete===a.id}">
-        <span class="who"><strong>${a.name}${reviewed(a) ? `<span class="done">${icon("check")} Reviewed</span>` : ""}</strong>
-        <span class="why">${badge(f)}${f ? `<span>·</span> ${f.lift}` : ""}
-            ${a.flags.length>1 ? `<span class="more">+${a.flags.length-1} more</span>` : ""}</span></span>
-        ${bars(a)}${icon("right")}</button>`;
-    }).join("") || `<div class="empty">${empty}<button data-clear class="outline">Show all athletes</button></div>`;
+    const root = el("roster");
+    if (!list.length) {
+        root.innerHTML = `<div class="empty">${empty}<button data-clear class="outline">Show all athletes</button></div>`;
+    } else {
+        root.querySelector(".empty")?.remove();
+        // Keep surviving rows mounted, including the scroll anchor and keyboard target.
+        const active = new Set(list.map(a => a.id));
+        const rows = new Map();
+        for (const row of [...root.children]) {
+            if (active.has(row.dataset.athlete)) rows.set(row.dataset.athlete, row);
+            else row.remove();
+        }
+        list.forEach((a,i) => {
+            const row = rows.get(a.id) ?? document.createElement("button");
+            if (!row.dataset.athlete) {
+                row.className = "athlete";
+                row.dataset.athlete = a.id;
+            }
+            const key = [state.index, state.kind, reviewed(a), state.imported].join("/");
+            if (row.dataset.content !== key) {
+                row.dataset.content = key;
+                const f = reason(a, state.kind);
+                row.innerHTML = `<span class="who"><strong>${a.name}${reviewed(a) ? `<span class="done">${icon("check")} Reviewed</span>` : ""}</strong>
+                    <span class="why">${badge(f)}${f ? `<span>·</span> ${f.lift}` : ""}
+                        ${a.flags.length>1 ? `<span class="more">+${a.flags.length-1} more</span>` : ""}</span></span>
+                    ${bars(a)}${icon("right")}`;
+            }
+            row.setAttribute("aria-pressed", state.athlete === a.id);
+            if (root.children[i] !== row) root.insertBefore(row, root.children[i] ?? null);
+        });
+    }
     el("announce").textContent = `${list.length} athletes in view, ${counts.pending} pending this week`;
 }
 
 function renderTrend(a) {
     const series = trend(weeks, state.index, a.id, lifts[state.lift]);
-    el("trend").innerHTML = `<div class="trend-top">
-        <h3>Top set trend</h3>
-        <div class="switch" role="group" aria-label="Select lift">${lifts.map((lift,i) =>
-            `<button data-lift="${i}" aria-pressed="${state.lift===i}">${lift}</button>`).join("")}</div>
-        <button id="values" aria-label="Show values as a list" title="Show values as a list" aria-pressed="${state.table}">${icon("table")}</button></div>
-        <p>Set 1 · 3 reps at RPE 8 · ${series.length} week${series.length===1?"":"s"}</p>
-        ${chart(series,state.table)}`;
+    document.querySelectorAll("[data-lift]").forEach(b =>
+        b.setAttribute("aria-pressed", state.lift === +b.dataset.lift));
+    el("values").setAttribute("aria-pressed", state.table);
+    el("criteria").textContent = `Set 1 · 3 reps at RPE 8 · ${series.length} week${series.length===1?"":"s"}`;
+    el("chart").innerHTML = chart(series,state.table);
 }
 
 function logged(s) {
@@ -100,72 +141,101 @@ function logged(s) {
     return `${s.done}/${s.total} sets logged`;
 }
 
-function sessionLine(s, extent) {
+function updateSession(button, s, extent) {
     const f = reason(s,state.kind);
     const set = comparison(s,state.kind);
     const pair = set ? `<span>Set ${set.set}</span> ${set.target ?? "—"} ${icon("enter")} ${set.rpe ?? "—"}` : "—";
     const note = f?.kind === "reps" ? `${set.actualReps}/${set.reps} reps` : "";
     const extra = s.flags.length > 1 ? `${note ? " · " : ""}${s.flags.length} flags` : "";
-    return `<button class="session" data-row="${f?.row ?? set?.row ?? s.row}">
+    button.dataset.row = f?.row ?? set?.row ?? s.row;
+    button.innerHTML = `
         <span class="day">${weekday(s.date)} <span>${date(s.date)}</span></span>
         <span class="exercise"><strong>${s.lift}</strong><span class="short-day"> · ${weekday(s.date)}</span>${note || extra ? `<small>${note}${extra}</small>` : ""}</span>
         <span class="sets ${s.status}">${s.status === "complete" ? `${icon("check")} ${s.done}/${s.total} sets` :
             types[s.status] + (["unknown","partial"].includes(s.status) ? ` · ${s.done}/${s.total}` : "")}</span>
         <span class="pair"><span class="sr">RPE plan to actual </span>${pair}</span>
         <span class="delta">${deltaBar(set?.delta,extent)}</span>${icon("right")}
-        <span class="sr">Open source rows</span></button>`;
+        <span class="sr">Open source rows</span>`;
 }
 
+// Week objects are replaced on import and reset. Filtering alone cannot change a lift series.
+let shown, shownKind;
 function renderProfile(person, list) {
-    const profile = el("profile");
-    if (!person) {
-        profile.innerHTML = '<div class="empty">Choose another view to inspect a training week.</div>';
-        return;
-    }
+    const previous = shown;
+    shown = person;
+    el("empty-profile").hidden = !!person;
+    el("detail").hidden = !person;
+    if (!person) return;
     const index = list.indexOf(person);
-    const flagged = person.flags.length > 0;
-    const action = reviewed(person) ? "Reopen" : list.length > 1 && state.filter === "pending" ? "Review &amp; next" : "Mark reviewed";
-    const extent = Math.max(2,...person.sessions.flatMap(s => s.sets.map(set => Math.abs(set.delta ?? 0))));
     const count = person.flags.length;
-    const status = flagged ? (reviewed(person) ? "Reviewed" : "To review") : "No flags";
-    const completion = person.due ? `${person.complete}/${person.due} sessions complete` : "No sessions due";
-    profile.innerHTML = `<button id="back">${icon("back")} Review queue</button>
-        <div class="identity">
-            <div class="name"><span class="status ${pending(person)?"pending":""}">${status}</span>
-            <h2 tabindex="-1" id="athlete-title">${person.name}</h2>
-            <p>${completion}${count ? `<span>·</span>${count} flag${count>1?"s":""}` : ""}</p></div>
-            <div class="actions">
-                <button data-step="-1" aria-label="Previous athlete" ${index===0?"disabled":""}>${icon("left")}</button>
-                <span>${index+1} / ${list.length}</span>
-                <button data-step="1" aria-label="Next athlete" ${index===list.length-1?"disabled":""}>${icon("right")}</button>
-                ${flagged ? `<button id="reviewed" class="${reviewed(person)?"outline":"solid"}">${icon(reviewed(person)?"reset":"check")}${action}</button>` : ""}
-            </div>
-        </div>
-        <div class="line session-head"><h3>Sessions</h3><span>Open a row for source sets</span><span class="short-day">RPE plan → actual</span></div>
-        <div class="session headings" aria-hidden="true"><span>Day</span><span>Lift</span><span>Logged</span>
-            <span>RPE plan → actual</span><span>Δ RPE</span></div>
-        ${person.sessions.map(s => sessionLine(s,extent)).join("")}
-        <section id="trend" aria-label="Lift history"></section>`;
-    renderTrend(person);
+    const done = reviewed(person);
+    const action = done ? "Reopen" : list.length > 1 && state.filter === "pending" ? "Review &amp; next" : "Mark reviewed";
+    el("position").textContent = `${index+1} / ${list.length}`;
+    document.querySelector('[data-step="-1"]').disabled = index === 0;
+    document.querySelector('[data-step="1"]').disabled = index === list.length-1;
+    const button = el("reviewed");
+    button.hidden = !count;
+    if (button.dataset.action !== action) {
+        button.dataset.action = action;
+        button.className = done ? "outline" : "solid";
+        button.innerHTML = icon(done ? "reset" : "check") + action;
+    }
+    el("review-status").textContent = done ? "Reviewed" : !pending(person) || state.filter === "pending" ? "" : "To review";
+    if (person !== previous) {
+        el("athlete-title").textContent = person.name;
+        el("completion").textContent = person.due ? `${person.complete}/${person.due} sessions complete` : "No sessions due";
+        el("flag-count").textContent = count ? `${count} flag${count>1?"s":""}` : "No flags";
+        renderTrend(person);
+        if (previous) reveal(el("athlete-title").parentElement, 3);
+    }
+    if (person !== previous || shownKind !== state.kind) {
+        shownKind = state.kind;
+        const extent = Math.max(2,...person.sessions.flatMap(s => s.sets.map(set => Math.abs(set.delta ?? 0))));
+        const sessions = el("sessions");
+        person.sessions.forEach((s,i) => {
+            const row = sessions.children[i] ?? sessions.appendChild(document.createElement("button"));
+            row.className = "session";
+            updateSession(row, s, extent);
+        });
+    }
 }
 
+let logWeek, logRows;
 function renderLog() {
-    const records = current().all.filter(s => searched(s, state.logQuery));
-    el("log-search").value = state.logQuery;
-    el("records").innerHTML = `<div class="log-row headings"><span>Athlete</span><span>Date</span><span>Lift</span>
-        <span>Logged</span><span>Finding</span><span>Rows</span></div>` + (records.map(s =>
-        `<button class="log-row" data-row="${s.flags[0]?.row ?? s.row}"><strong>${s.name}</strong>
-        <span>${date(s.date)}</span><span>${s.lift}</span>
-        <span>${logged(s)}</span>
-        <span>${badge(s.flags[0])}${s.flags.length>1 ? ` +${s.flags.length-1}` : ""}</span>
-        <span class="ref">${s.row}–${s.row+2}</span>${icon("right")}</button>`
-    ).join("") || '<p class="empty">No matching records.</p>');
+    const records = el("records");
+    if (logWeek !== current()) {
+        logWeek = current();
+        records.innerHTML = `<div class="log-row headings"><span>Athlete</span><span>Date</span><span>Lift</span>
+            <span>Logged</span><span>Finding</span><span>Rows</span></div>` + logWeek.all.map(s =>
+            `<button class="log-row" data-row="${s.flags[0]?.row ?? s.row}"><strong>${s.name}</strong>
+            <span>${date(s.date)}</span><span>${s.lift}</span>
+            <span>${logged(s)}</span>
+            <span>${badge(s.flags[0])}${s.flags.length>1 ? ` +${s.flags.length-1}` : ""}</span>
+            <span class="ref">${s.row}–${s.row+2}</span>${icon("right")}</button>`
+        ).join("") + '<p class="empty" hidden>No matching records.</p>';
+        logRows = records.querySelectorAll("button");
+    }
+    const input = el("log-search");
+    if (input.value !== state.logQuery) input.value = state.logQuery;
+    // Keep the week's nodes in source order. Only matching records belong in the list.
+    const empty = records.querySelector(".empty");
+    let previous = records.firstElementChild;
+    logRows.forEach((row,i) => {
+        if (searched(logWeek.all[i], state.logQuery)) {
+            if (previous.nextElementSibling !== row) previous.after(row);
+            previous = row;
+        } else if (row.isConnected) row.remove();
+    });
+    empty.hidden = previous !== records.firstElementChild;
 }
 
 function render() {
     renderHeader();
     if (state.page === "log") return renderLog();
-    const list = roster();
+    updateReview(roster());
+}
+
+function updateReview(list) {
     const person = list.find(a => a.id === state.athlete) ?? list[0];
     state.athlete = person?.id;
     if (!person) state.open = false;
@@ -186,6 +256,7 @@ function showSource(row) {
             <td data-label="Plan · kg × reps">${set.kg} × ${set.reps}</td><td data-label="Actual · kg × reps">${actual}</td>
             <td data-label="RPE plan → actual">${value(set.target)} → ${value(set.rpe)}</td><td data-label="Δ RPE">${set.delta === null ? "—" : signed(set.delta)}</td></tr>`;
     }).join("");
+    const sameWeek = state.page === "review" && current().all.includes(s);
     modal("Session record", `<div class="source-name"><div><h3>${s.name} · ${s.lift}</h3>
         <p>${weekday(s.date)}, ${date(s.date)} 2026 · ${logged(s)}</p></div></div>
         <div class="observations">${text}</div>
@@ -194,14 +265,15 @@ function showSource(row) {
         <thead><tr><th>Row</th><th>Set</th><th>Plan<br>kg × reps</th><th>Actual<br>kg × reps</th>
         <th>RPE<br>plan → actual</th><th>Δ RPE</th></tr></thead><tbody>${rows}</tbody></table></div>
         <p class="quiet">Δ RPE = actual − planned. A dash means the value is unavailable. Row numbers match the CSV, including its header.</p>
-        <button id="open-athlete" class="solid">${state.page === "review" && current().all.includes(s) ? "Back to athlete" : "View athlete in this week"} ${icon("right")}</button>`);
+        <button id="open-athlete" class="solid">${sameWeek ? icon("back")+"Back to athlete" : "View athlete in this week"+icon("right")}</button>`);
     el("open-athlete").onclick = () => {
         dialog.close();
-        if (state.page === "review" && current().all.includes(s)) return;
+        if (sameWeek) return;
         state.index = weeks.findIndex(w => w.all.includes(s));
         state.page = "review";
         clearFilters();
-        selectAthlete(s.id);
+        renderHeader();
+        selectAthlete(s.id, "", true);
     };
 }
 function showSummary() {
@@ -265,11 +337,8 @@ function showSheet() {
             input.disabled = true;
             const parsed = season(await file.text(), sample);
             if (!dialog.open || input !== el("csv")) return;
-            weeks = parsed;
-            state = {...initial(), imported:true};
             dialog.close();
-            render();
-            resetScroll();
+            replaceSample(parsed, true);
             notify("CSV opened · 2,400 sets checked");
         } catch (error) {
             input.disabled = false;
@@ -281,51 +350,94 @@ function showSheet() {
 
 
 let listPosition = 0;
+const selectedRow = () => el("roster").querySelector('[aria-pressed="true"]');
+function toTop() {
+    if (window.scrollY) window.scrollTo(0,0);
+}
 function resetScroll() {
     listPosition = 0;
     el("roster").scrollTop = 0;
-    window.scrollTo(0,0);
+    toTop();
+}
+function replaceSample(parsed, imported) {
+    weeks = parsed;
+    state = {...initial(), imported};
+    // A second import can have the same IDs and filter but different measurements.
+    el("roster").replaceChildren();
+    render();
+    resetScroll();
+    reveal(el("roster"));
 }
 function clearFilters() {
     Object.assign(state, {filter:"all", kind:"", query:"", sort:"", open:false});
     resetScroll();
 }
 function changeWeek(index) {
-    if (index < 0 || index >= weeks.length) return;
+    if (index < 0 || index >= weeks.length || index === state.index) return;
     state.index = index;
-    listPosition = el("roster").scrollTop = 0;
-    render();
-    if (state.page === "review" && !mobile.matches) selectedRow()?.scrollIntoView({block:"nearest"});
+    listPosition = 0;
+    const list = roster();
+    const lost = state.athlete && !list.some(a => a.id === state.athlete);
+    const warn = state.page === "review" && lost && (state.open || !mobile.matches);
+    const name = shown?.name;
+    if (lost) state.open = false;
+    renderHeader();
+    if (document.activeElement === document.body && (index === 0 || index === weeks.length-1)) {
+        el("week").focus({preventScroll:true});
+    }
+    if (state.page === "log") return renderLog();
+    updateReview(list);
+    el("roster").scrollTop = 0;
+    if (!mobile.matches) selectedRow()?.scrollIntoView({block:"nearest"});
+    if (warn) notify(`${name} isn’t in this week’s filtered list`);
+    reveal(el("dates"));
 }
-const selectedRow = () => el("roster").querySelector('[aria-pressed="true"]');
-function selectAthlete(id, target = "") {
-    if (!state.open && mobile.matches) listPosition = window.scrollY;
+function selectAthlete(id, target = "", updateList = false) {
+    const list = roster();
+    const enter = mobile.matches && !state.open;
+    if (enter) listPosition = window.scrollY;
+    const previous = state.athlete;
+    if (previous === id && !target && !updateList && !enter) return;
     state.athlete = id;
     state.open = true;
-    render();
+    if (updateList) updateReview(list);
+    else {
+        el("workspace").classList.add("show-detail");
+        if (previous !== id) {
+            selectedRow()?.setAttribute("aria-pressed", false);
+            el("roster").querySelector(`[data-athlete="${id}"]`).setAttribute("aria-pressed", true);
+            renderProfile(list.find(a => a.id === id), list);
+        }
+    }
     const row = selectedRow();
     if (!row) {
-        window.scrollTo(0,0);
+        toTop();
         document.querySelector("[data-clear]").focus({preventScroll:true});
         return;
     }
-    if (mobile.matches || window.scrollY > el("workspace").offsetTop) window.scrollTo(0,0);
-    if (!mobile.matches) row.scrollIntoView({block:"nearest"});
+    if (mobile.matches) {
+        toTop();
+        if (enter) reveal(el("sessions"), 5);
+    } else if (target || updateList || document.activeElement !== row) {
+        row.scrollIntoView({block:"nearest"});
+    }
     const destination = mobile.matches ? el("athlete-title") :
-        (target && document.querySelector(target+":not(:disabled)")) || row;
-    destination.focus({preventScroll:true});
-    el("announce").textContent = el("athlete-title").textContent + " · " + el("athlete-title").nextElementSibling.textContent;
+        (target && document.querySelector(target+":not(:disabled):not([hidden])")) || row;
+    if (document.activeElement !== destination) destination.focus({preventScroll:true});
+    el("announce").textContent = [shown.name,el("completion").textContent,el("flag-count").textContent].join(" · ");
 }
 function backToList() {
     state.open = false;
     el("workspace").classList.remove("show-detail");
     window.scrollTo(0,listPosition);
-    selectedRow()?.focus({preventScroll:true});
-    selectedRow()?.scrollIntoView({block:"nearest"});
+    const row = selectedRow();
+    row?.focus({preventScroll:true});
+    row?.scrollIntoView({block:"nearest"});
+    reveal(el("roster"));
 }
-function step(n, fromControl = false) {
+function step(n, fromControl = false, from = state.athlete) {
     const list = roster();
-    const next = list[list.findIndex(a => a.id === state.athlete)+n];
+    const next = list[list.findIndex(a => a.id === from)+n];
     if (next) selectAthlete(next.id, fromControl ? `[data-step="${n}"]` : "");
 }
 function mark() {
@@ -337,14 +449,16 @@ function mark() {
     if (reopen) state.reviewed.delete(key);
     else state.reviewed.add(key);
     const next = state.filter === "all" ? person : list[i+1] ?? list[i-1];
-    selectAthlete(next?.id,"#reviewed");
+    selectAthlete(next?.id,"#reviewed",true);
     notify(`${person.name} · ${reopen ? "Reopened" : "Reviewed"}`);
 }
-function refreshFilters() {
+function refreshFilters(typing = false) {
     state.open = false;
-    state.athlete = null;
+    listPosition = 0;
+    updateReview(roster());
     el("roster").scrollTop = 0;
-    render();
+    if (!mobile.matches) selectedRow()?.scrollIntoView({block:"nearest"});
+    if (!typing) reveal(el("roster"), 2);
 }
 
 function setTheme(dark) {
@@ -355,6 +469,8 @@ function setTheme(dark) {
     toggle.innerHTML = icon(dark?"sun":"moon");
 }
 document.querySelectorAll("[data-icon]").forEach(node => node.outerHTML = icon(node.dataset.icon));
+document.querySelector(".switch").innerHTML = lifts.map((lift,i) =>
+    `<button data-lift="${i}">${lift}</button>`).join("");
 setTheme(matchMedia("(prefers-color-scheme: dark)").matches);
 el("theme").onclick = () => setTheme(document.documentElement.dataset.theme !== "dark");
 el("week").innerHTML = weeks.map((w,i) => `<option value="${i}">${range(w)}</option>`).join("");
@@ -362,9 +478,12 @@ el("week").onchange = e => changeWeek(+e.target.value);
 el("earlier").onclick = () => changeWeek(state.index-1);
 el("later").onclick = () => changeWeek(state.index+1);
 el("close").onclick = () => dialog.close();
+dialog.onclose = () => {
+    if (!dialog.open) document.documentElement.style.removeProperty("scrollbar-gutter");
+};
 el("find").oninput = e => {
     state.query = e.target.value;
-    refreshFilters();
+    refreshFilters(true);
 };
 for (const key of ["kind","sort"]) {
     el(key).onchange = e => {
@@ -383,10 +502,7 @@ el("about").onclick = () => modal("About SetPrism", `<h3>Training analytics for 
     <p>Google Sheets is simulated. Sample CSV edits and review marks stay in this tab until reset or reload.</p>
     <button class="outline" data-rules>How flags work ${icon("right")}</button>`);
 el("reset").onclick = () => {
-    weeks = season(sample, sample);
-    state = initial();
-    render();
-    resetScroll();
+    replaceSample(season(sample, sample), false);
     notify("Demo reset · Original sample restored");
 };
 document.addEventListener("pointerdown", () => { el("toast").textContent = ""; });
@@ -395,11 +511,16 @@ document.addEventListener("click", event => {
     if (!b) return;
     const d = b.dataset;
     if (d.nav) {
+        if (state.page === d.nav) {
+            if (d.nav === "review" && state.open && mobile.matches) backToList();
+            return;
+        }
         state.page = d.nav;
-        if (d.nav === "review") state.open = false;
         render();
-        window.scrollTo(0,0);
+        toTop();
+        reveal(el(d.nav === "log" ? "records" : mobile.matches && state.open ? "sessions" : "roster"), 3);
     } else if (d.filter) {
+        if (state.filter === d.filter) return;
         state.filter = d.filter;
         refreshFilters();
     } else if ("clear" in d) {
@@ -416,21 +537,23 @@ document.addEventListener("click", event => {
         dialog.close();
         state.page = "review";
         if (!roster().some(a => a.id === d.summary)) clearFilters();
-        selectAthlete(d.summary);
+        renderHeader();
+        selectAthlete(d.summary, "", true);
     } else if (d.step) step(+d.step,true);
     else if (d.row) showSource(+d.row);
     else if (d.lift || b.id === "values") {
+        if (d.lift && state.lift === +d.lift) return;
         if (d.lift) state.lift = +d.lift;
         else state.table = !state.table;
-        renderTrend(roster().find(a => a.id === state.athlete));
-        document.querySelector(d.lift ? `[data-lift="${state.lift}"]` : "#values").focus({preventScroll:true});
+        renderTrend(shown);
+        reveal(el("chart"));
     } else if (b.id === "back") backToList();
     else if (b.id === "reviewed") mark();
 });
 el("roster").onkeydown = event => {
     if (!mobile.matches && event.target.matches(".athlete") && ["ArrowDown","ArrowUp"].includes(event.key)) {
         event.preventDefault();
-        step(event.key === "ArrowDown" ? 1 : -1);
+        step(event.key === "ArrowDown" ? 1 : -1, false, event.target.dataset.athlete);
     }
 };
 document.addEventListener("keydown", event => {

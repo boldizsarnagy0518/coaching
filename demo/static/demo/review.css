@@ -20,25 +20,26 @@
 :root {
     color-scheme: dark;
     --base: #101213;
-    --rail: #151718;
-    --panel: #1b1e20;
+    --rail: #161819;
+    --panel: #1d2022;
     --hover: #24282b;
     --raised: #2f3336;
     --line: #303438;
     --edge: #41464a;
-    --quiet: #a4acb2;
+    --quiet: #aab1b6;
     --muted: #c1c7cb;
     --ink: #f5f6f7;
     --accent: #d3f66d;
-    --selected: #23291e;
+    --selected: #292f23;
     --action: #d3f66d;
     --button: #182007;
     --high: #ffab79;
     --low: #89c9fa;
     --alert: #ff9091;
-    --good: #8bd5bc;
+    --good: #a3cabc;
     --pad: clamp(24px, 3.2vw, 60px);
     --wide: clamp(22px, 2.7vw, 54px);
+    --rule: color-mix(in srgb,var(--line) 72%,transparent);
     --gap: clamp(16px, 1.65vw, 32px);
 }
 :root[data-theme="light"] {
@@ -54,7 +55,7 @@
     --muted: #414a46;
     --ink: #131916;
     --accent: #436508;
-    --selected: #ecf5d6;
+    --selected: #e8f2d5;
     --action: #263d12;
     --button: #e5ffa5;
     --high: #a23c00;
@@ -68,14 +69,14 @@ body, h1, h2, h3, p, dl, dd {margin:0}
 body {
     background:var(--base);
     color:var(--ink);
-    font: 460 14px/1.45 Geist, "Segoe UI", sans-serif;
+    font: 440 15px/1.45 Geist, "Segoe UI", sans-serif;
     font-variant-numeric:tabular-nums;
     -webkit-font-smoothing:antialiased;
 }
-strong, b {font-weight:620}
-h1, h2, h3 {line-height:1.2; font-weight:630; letter-spacing:-.035em}
-h1 {font-size:23px}
-h2 {font-size:clamp(28px,2.4vw,42px)}
+strong, b {font-weight:600}
+h1, h2, h3 {line-height:1.2; font-weight:610; letter-spacing:-.02em}
+h1 {font-size:22px}
+h2 {font-size:clamp(28px,2.35vw,38px)}
 h3 {font-size:19px}
 small {font-size:12px}
 p {color:var(--quiet)}
@@ -98,9 +99,10 @@ button, .picker, .search {
     min-height:38px;
     min-width:38px;
     border-radius:7px;
-    font-weight:550;
+    font-weight:520;
     font-size:14px;
 }
+button, input, select {font-variant-numeric:tabular-nums}
 button, select {cursor:pointer; touch-action:manipulation}
 button {transition:background-color .12s, color .12s}
 button:disabled {opacity:.33; cursor:default}
@@ -115,7 +117,7 @@ button:not(:disabled):active {background:var(--raised)}
 .icon {width:18px; height:18px; flex:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; fill:none}
 .outline,.search {border:1px solid var(--edge)}
 .outline, .solid {padding:0 13px}
-.solid {background:var(--action); color:var(--button); font-weight:650; min-height:42px}
+.solid {background:var(--action); color:var(--button); font-weight:620; min-height:42px}
 .solid:not(:disabled):is(:hover,:active) {color:var(--button); background:color-mix(in srgb,var(--action) 88%,var(--button))}
 .picker {position:relative; padding:0}
 select {position:absolute; inset:0; width:100%; height:100%; opacity:0}
@@ -124,7 +126,7 @@ select, option {background:var(--panel); color:var(--ink)}
 .bar, .tools, nav, .week, .controls, #rate, .line, .identity, .actions, .search-row, .trend-top,
 .switch, .trend-value, .dialog-head, .lineage, .file-actions {display:flex; align-items:center}
 .line, .identity, .dialog-head, .lineage {justify-content:space-between; gap:12px}
-header {border-bottom:1px solid var(--line); background:var(--rail)}
+header {background:var(--rail)}
 .bar {height:70px}
 .brand {display:flex; align-items:center; gap:9px; font:700 29px/1 Barlow,sans-serif; transform:skewX(-7deg); letter-spacing:-.01em; text-transform:uppercase; white-space:nowrap}
 .brand i {display:block; width:36px; height:32px; mask:url(mark.svg) center/contain no-repeat; background:var(--accent); transform:skewX(7deg)}
@@ -142,26 +144,30 @@ nav button[aria-current="page"],#filters [aria-pressed=true] {border-color:var(-
 #about {font-size:13px; margin-right:12px; color:var(--quiet)}
 #about .icon,#rules .icon {width:16px}
 #sheet {margin-right:5px}
+#sheet, #summary, .search-row .picker {border:0}
+#summary {background:var(--panel)}
 .controls {height:78px}
 .week {color:var(--ink); gap:3px}
 .week .picker {padding:0 9px; gap:10px; font-size:16px; font-weight:600; letter-spacing:-.018em}
 .week .picker .icon:last-of-type {width:14px; color:var(--quiet)}
-#period {border-left:1px solid var(--edge); padding-left:18px; margin-left:6px; color:var(--quiet)}
-#rate {margin-left:auto; margin-right:16px; font-size:13px; gap:12px}
+#period {margin-left:10px; font-size:14px; color:var(--quiet)}
+#rate {margin-left:auto; margin-right:16px; font-size:14px; gap:12px}
 #rate b {color:var(--ink)}
-.meter {width:clamp(70px,8vw,130px); height:5px; background:var(--edge)}
+.meter {width:clamp(70px,8vw,130px); height:4px; background:var(--edge); transform:skewX(-18deg)}
 .meter i {display:block; height:100%; background:var(--good)}
 footer {color:var(--quiet); text-align:center; font-size:12px; padding:18px}
-#workspace, #log {background:var(--panel); border:1px solid var(--line); border-radius:12px}
-#workspace {display:grid; grid-template-columns:clamp(356px,32%,540px) minmax(0,1fr)}
-#athletes {min-width:0; display:flex; flex-direction:column; background:var(--rail); border-radius:12px 0 0 12px; border-right:1px solid var(--line)}
-.roster-head {padding:18px var(--gap) 16px; border-bottom:1px solid var(--line)}
+#workspace, #log {background:var(--panel); border-radius:12px}
+#workspace {display:grid; grid-template-columns:clamp(356px,31%,490px) minmax(0,1fr)}
+#athletes {min-width:0; display:flex; flex-direction:column; background:var(--rail); border-radius:12px 0 0 12px}
+.roster-head {padding:17px var(--gap) 12px}
 #rules {font-size:13px; color:var(--quiet); gap:5px}
-#filters {display:flex; gap:clamp(13px,1.7vw,34px); height:49px; box-shadow:inset 0 -1px var(--line); margin:4px 0 16px}
-#filters button {font-size:13px; gap:6px}
-#filters b {padding:1px 5px; font-size:12px; min-width:20px; border-radius:5px; color:var(--muted); background:var(--raised)}
-#filters [aria-pressed=true] b {color:var(--button); background:var(--action)}
-.search-row {gap:8px}
+#filters {display:flex; gap:clamp(12px,1.5vw,28px); height:44px; margin:4px 0 14px}
+#filters button {font-size:14px; gap:6px}
+#filters b {font-weight:480; color:var(--quiet); font-size:13px}
+#filters [aria-pressed=true] b {color:var(--accent); font-weight:620}
+.search-row {gap:4px}
+.search-row .picker {color:var(--quiet)}
+.search-row .search {margin-right:4px; border-color:var(--line)}
 .search-row, .search {color:var(--muted)}
 .search {justify-content:flex-start; padding:0 11px; gap:9px; font-weight:450; background:var(--base)}
 .search-row .search {flex:1}
@@ -178,17 +184,22 @@ input::placeholder {color:var(--quiet); opacity:1}
     border-radius:0;
     width:100%;
     gap:12px;
-    border-bottom:1px solid var(--line);
-    font-weight:460;
+    border-bottom:1px solid var(--rule);
+    font-weight:440;
 }
-.athlete {grid-template-columns:1fr 54px 16px; min-height:78px; padding:13px var(--gap); gap:10px; border-bottom-color:var(--line)}
+.athlete {grid-template-columns:1fr 50px; min-height:74px; padding:11px var(--gap); gap:10px; border:0}
+.athlete>.icon {display:none}
+.athlete .badge {color:var(--muted); font-weight:480}
+.athlete .badge:is(.missing,.missed,.unknown) .icon {color:var(--alert)}
+.athlete .badge:is(.high,.partial,.reps) .icon {color:var(--high)}
+.athlete .badge.low .icon {color:var(--low)}
 .athlete:focus-visible, .values button:focus-visible, .summary-row:focus-visible {outline-offset:-3px}
 .athlete[aria-pressed=true], .athlete[aria-pressed=true]:hover {background:var(--selected); box-shadow:inset 3px 0 var(--accent)}
 .who {min-width:0}
-.who strong {display:block; font-size:16px; font-weight:585; letter-spacing:-.022em; overflow-wrap:anywhere}
+.who strong {display:block; font-size:16px; font-weight:570; letter-spacing:-.008em; overflow-wrap:anywhere}
 .why, .who strong {line-height:1.35}
-.why {display:flex; align-items:center; gap:5px; flex-wrap:wrap; color:var(--quiet); margin-top:6px; font-size:13px}
-.more {font-size:12px; margin-left:3px; color:var(--muted)}
+.why {display:flex; align-items:center; gap:5px; flex-wrap:wrap; color:var(--quiet); margin-top:4px; font-size:14px}
+.more {font-size:13px; margin-left:3px; color:var(--quiet)}
 .badge, .clean, .done {gap:4px; font-weight:550; white-space:nowrap}
 .badge .icon, .clean .icon, .done .icon, .sets .icon {width:15px; height:15px; stroke-width:2}
 .high,.reps,.partial {color:var(--high)}
@@ -197,9 +208,9 @@ input::placeholder {color:var(--quiet); opacity:1}
 .clean, .done, .sets.complete .icon {color:var(--good)}
 .done {font-size:12px; margin-left:10px}
 .progress {text-align:right; color:var(--muted); font-size:13px; font-weight:560}
-.marks {display:flex; gap:3px; margin-top:6px}
+.marks {display:flex; gap:3px; margin-top:6px; transform:skewX(-20deg)}
 .marks b {flex:1; height:4px; background:currentColor; border-radius:1px}
-.marks .complete {background:var(--good)}
+.marks .complete {background:color-mix(in srgb,var(--good) 65%,var(--rail))}
 .marks .missing,.marks .unknown,.marks .skipped {background:none; border:1px dashed currentColor}
 .marks .skipped {color:var(--quiet)}
 .athlete>.icon,.session>.icon,.log-row>.icon,.summary-row>.icon,.values .icon {color:var(--quiet); width:15px}
@@ -209,25 +220,30 @@ input::placeholder {color:var(--quiet); opacity:1}
 #back {display:none}
 .identity {margin-bottom:clamp(22px,3.8vh,44px)}
 .name {min-width:0; overflow-wrap:anywhere}
-.status {font-size:11px; font-weight:690; letter-spacing:.11em; text-transform:uppercase; color:var(--good)}
-.pending {color:var(--accent)}
-.name h2 {margin:3px 0 6px}
-.name p {color:var(--muted)}
-.name p span {margin:0 8px; color:var(--quiet)}
-.actions {color:var(--muted); font-size:13px; white-space:nowrap; gap:4px}
+.name h2 {margin:0 0 6px}
+.name p {font-size:14px; color:var(--muted)}
+.name p span+span:not(:empty):before {content:"·"; margin:0 8px; color:var(--quiet)}
+#review-status {color:var(--good)}
+.actions span {min-width:52px; text-align:center}
+.actions {color:var(--muted); font-size:14px; white-space:nowrap; gap:4px}
 .actions>button:last-child:not([data-step]) {margin-left:14px; padding:0 18px}
 .session-head {margin:0 0 14px}
-.session-head span,.trend-top+p {font-size:13px; color:var(--quiet)}
+.session-head span,.trend-top+p {font-size:14px; color:var(--quiet)}
 .session {grid-template-columns:1fr 1.36fr 1.38fr 1.7fr 1.35fr 16px; height:auto; min-height:clamp(51px,6.1vh,68px); gap:1.6%; padding:6px 6px 6px 0}
 .session:not(.headings):hover,.log-row:not(.headings):hover {box-shadow:-6px 0 var(--hover),6px 0 var(--hover)}
-.headings {min-height:32px; color:var(--quiet); font-size:12px; font-weight:510; padding-top:0}
-.day {color:var(--quiet); font-size:13px}
+.headings {min-height:34px; color:var(--quiet); font-size:13px; font-weight:460; padding-top:0}
+.day {color:var(--muted); font-size:14px}
 .day span {display:inline-block}
-.session strong {font-size:15px; letter-spacing:-.02em}
+.session strong {font-size:15px; font-weight:570; letter-spacing:-.005em}
 .exercise small {display:block; color:var(--high)}
 .short-day {display:none; color:var(--quiet); font-size:12px}
 .sets,.pair,.difference {display:flex; align-items:center; gap:6px; flex-wrap:wrap}
-.sets,.pair>span {font-size:13px}
+.sets,.pair>span {font-size:14px}
+.pair>span:not(.sr) {min-width:3em}
+@container (min-width:731px) {
+    .pair {display:grid; grid-template-columns:3.4em 1.8em 14px 1.8em}
+    .pair .icon {justify-self:center}
+}
 .sets.complete,.sets.skipped,.pair>span {color:var(--muted)}
 .pair>span:not(.sr) {color:var(--quiet); margin-right:4px}
 .pair .icon {width:14px; color:var(--quiet)}
@@ -235,60 +251,75 @@ input::placeholder {color:var(--quiet); opacity:1}
 .difference {justify-content:space-between; gap:3px}
 .difference.high {color:var(--high)}
 .difference.low {color:var(--low)}
-.track {height:2px; position:relative; background:var(--edge); width:55%}
+.track {height:3px; position:relative; background:var(--edge); width:55%}
 .track:after,.track i {position:absolute; top:50%; transform:translateY(-50%)}
 .track:after {content:""; width:1px; background:var(--quiet); height:14px; left:50%}
-.track i {background:currentColor; height:6px; border-radius:1px}
+.track i {background:currentColor; height:7px; border-radius:2px}
 #trend {margin-top:clamp(24px,3.7vh,46px)}
 .trend-top {gap:10px}
 .trend-top+p {margin-top:-2px}
-.switch {border-radius:8px; background:var(--base); padding:3px; margin-left:auto; gap:2px}
-.switch button {min-height:32px; padding:0 15px; font-size:13px; color:var(--quiet); border-radius:6px}
-.switch button[aria-pressed=true], #values[aria-pressed=true] {background:var(--raised); color:var(--ink)}
+.switch {display:grid; grid-template-columns:repeat(3,1fr); isolation:isolate; border-radius:9px; background:var(--base); padding:3px; margin-left:auto; gap:0}
+.switch:before {content:""; grid-area:1/1; height:100%; border-radius:6px; background:var(--raised); z-index:-1}
+.switch:has([data-lift="1"][aria-pressed=true]):before {translate:100%}
+.switch:has([data-lift="2"][aria-pressed=true]):before {translate:200%}
+.switch button:first-child {grid-area:1/1}
+.switch button {white-space:nowrap}
+.switch button[aria-pressed=true]:enabled {background:transparent; color:var(--ink); font-weight:650}
+:root[data-theme="light"] .switch:before {background:var(--panel); box-shadow:0 1px 3px #16271126}
+:root[data-theme="light"] .switch button[aria-pressed=true]:enabled {color:var(--accent)}
+.switch button {min-height:34px; padding:0 12px; font-size:14px; color:var(--quiet); border-radius:6px}
+#values[aria-pressed=true] {background:var(--raised); color:var(--ink)}
 #values {color:var(--muted)}
-.trend-value {gap:16px; margin:9px 0 18px; color:var(--muted); font-size:13px; font-weight:500; line-height:1.2}
-.trend-value strong {font-size:29px; letter-spacing:-.04em; font-weight:630; color:var(--ink)}
+.trend-value {gap:16px; margin:9px 0 18px; color:var(--muted); font-size:14px; font-weight:500; line-height:1.2}
+.trend-value strong {white-space:nowrap; font-size:30px; letter-spacing:-.02em; font-weight:610; color:var(--ink)}
 .trend-value small {font-size:17px}
 .trend-value span {border-left:1px solid var(--edge); padding-left:16px}
-.plot {position:relative; color:var(--quiet); margin:22px 4px 30px 42px; height:clamp(115px,16vh,235px); font-size:12px}
+.plot {position:relative; color:var(--quiet); margin:22px 4px 40px 42px; height:clamp(115px,16vh,235px); font-size:13px}
 .axis,.plot>svg,.points {position:absolute; width:100%}
 .plot>svg,.points {height:100%; overflow:visible; inset:0}
-.plot>svg {stroke:var(--accent); stroke-linejoin:round; stroke-width:2.5; fill:none}
-.axis {border-bottom:1px dashed var(--edge)}
-.axis b {position:absolute; right:calc(100% + 10px); transform:translateY(-50%); font-weight:450}
+.plot>svg {stroke:var(--accent); stroke-linejoin:round; stroke-linecap:round; stroke-width:2.5; fill:none}
+.axis {border-bottom:1px solid var(--rule)}
+.axis b {position:absolute; right:calc(100% + 10px); transform:translateY(-50%); font-weight:440}
 .points {display:flex}
 button.point, button.point:is(:hover,:active) {
     position:relative; min-width:0; flex:1; height:100%; border-radius:0;
     background:none; color:var(--quiet); font:inherit;
 }
-.dot,.tick,.tip {position:absolute; left:50%; white-space:nowrap}
-.dot {top:var(--height); width:10px; height:10px; background:var(--panel); border:2px solid var(--accent); border-radius:50%; transform:translate(-50%,-50%)}
-.last .dot,.point:not(.gap):is(:hover,:focus-visible) .dot {background:var(--accent); box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 15%,transparent)}
-.gap .dot {border:0; width:16px; height:20px; font-size:17px; line-height:20px}
+.dot,.tick,.tip {position:absolute; left:50%; white-space:nowrap; pointer-events:none}
+.dot {
+    top:var(--height); width:9px; height:9px; background:var(--panel); border:2px solid var(--accent);
+    border-radius:50%; transform:translate(-50%,-50%); transition:box-shadow .12s, background-color .12s;
+}
+.last .dot,.point:not(.gap):is(:hover,:focus-visible) .dot {
+    background:var(--accent); box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 15%,transparent);
+}
+/* An unmatched week has a source, but no position on the weight axis. */
+.gap {--height:calc(100% + 10px)}
+.gap .dot {border:0; width:16px; height:16px; font-size:18px; line-height:16px; color:var(--muted)}
 .gap .dot:before {content:"×"}
-.tick {top:calc(100% + 11px); transform:translateX(-50%)}
-.load {display:none}
-@container (min-width:650px) {
-    .load {
-        display:block; position:absolute; left:50%; bottom:calc(100% - var(--height) + 10px);
-        color:var(--muted); font-weight:550; background:var(--panel); line-height:1.15;
-        transform:translateX(-50%); padding:0 3px;
-    }
-    .last .load {color:var(--accent); font-weight:660}
-    .load.below {top:calc(var(--height) + 10px); bottom:auto}
-    .point:is(:focus-visible,:hover) .load {display:none}
-}
+.tick {top:calc(100% + 19px); transform:translateX(-50%)}
 .tip {
-    visibility:hidden; pointer-events:none; z-index:2; bottom:calc(100% - var(--height) + 15px);
-    background:var(--ink); color:var(--base); padding:8px 12px; text-align:left; font-size:13px;
-    font-weight:610; border-radius:6px; transform:translateX(-50%);
+    visibility:hidden; z-index:2; bottom:calc(100% - var(--height) + 15px);
+    background:var(--ink); color:var(--base); padding:9px 13px; text-align:left; font-size:14px;
+    font-weight:600; border-radius:7px; transform:translateX(-50%);
 }
-.tip small {display:block; font-weight:480}
+.tip small {display:block; font-size:13px; font-weight:450; margin-top:2px}
 .start .tip {transform:translateX(-10%)}
 .end .tip {transform:translateX(-90%)}
-.point:is(:hover,:focus-visible):before {content:""; height:100%; border-left:1px solid var(--quiet)}
-.point:is(:hover,:focus-visible) .tip {visibility:visible}
-.gap-key {font-size:12px; margin-top:42px}
+.point:before {content:""; height:100%; border-left:1px dashed transparent}
+/* The visible marker and date stay tappable outside the scale, including at the edges. */
+.point:after {content:""; position:absolute; inset:-7px 0 -39px}
+.point:active .tip {visibility:visible}
+.point:active .dot {box-shadow:0 0 0 5px var(--raised)}
+.point:focus-visible:before {border-color:var(--quiet)}
+.point:focus-visible .tip {visibility:visible}
+.point:focus-visible .tick {color:var(--ink)}
+@media (hover:hover) {
+    .points:not(:has(:focus-visible)) .point:hover:before {border-color:var(--quiet)}
+    .points:not(:has(:focus-visible)) .point:hover .tip {visibility:visible}
+    .points:not(:has(:focus-visible)) .point:hover .tick {color:var(--ink)}
+}
+.trend-value .gap-key {margin-left:auto; color:var(--quiet); border:0; white-space:nowrap}
 .values button {grid-template-columns:1fr 1fr auto 16px; padding:4px 8px; min-height:44px}
 .values span {color:var(--quiet)}
 #log {padding:var(--wide)}
@@ -347,49 +378,66 @@ li {padding:0 0 8px 4px}
     .actions>button:last-child:not([data-step]) {margin-left:4px; padding:0 10px}
     .identity {flex-wrap:wrap}
 }
-@container (max-width:480px) {
+@container (max-width:465px) {
     .trend-top {flex-wrap:wrap; gap:6px}
     .switch {order:3; width:100%; justify-content:stretch}
-    .switch button {flex:1 0 auto; padding:0 4px; min-height:38px}
+    .switch button {padding:0 3px; min-height:42px; font-size:13px}
     #values {margin-left:auto}
     .trend-top+p {margin-top:10px}
     .session.headings {display:none}
     .session:not(.headings) {
-        min-height:73px; grid-template-columns:1fr auto 14px; grid-template-areas:"lift pair arrow" "sets diff arrow";
+        min-height:66px; grid-template-columns:minmax(0,1fr) auto 14px; grid-template-areas:"lift pair arrow" "sets diff arrow";
         gap:3px 8px; padding:11px 0;
     }
     .session .day {display:none}
     .short-day {display:inline}
-    .session .exercise {grid-area:lift}
-    .session .sets {grid-area:sets}
-    .session .pair {grid-area:pair; justify-content:end; font-size:13px}
-    .session .pair>span:not(.sr) {width:100%; text-align:right; margin:0}
+    .session .exercise {grid-area:lift; overflow-wrap:anywhere}
+    .session strong {font-size:15px}
+    .session .sets {grid-area:sets; font-size:13px}
+    .session .pair {grid-area:pair; justify-content:end; font-size:14px; white-space:nowrap}
+    .session .pair>span:not(.sr) {width:auto; text-align:right; margin:0 4px 0 0; font-size:13px}
     .session-head span:not(.short-day) {display:none}
-    .session .delta {grid-area:diff; font-size:13px}
-    .session .delta:before {content:"Δ RPE "; font-size:12px; color:var(--quiet); font-weight:470}
+    .session .delta {grid-area:diff; font-size:14px}
+    .session .delta:before {content:"Δ RPE"; margin-right:4px; font-size:12px; color:var(--quiet); font-weight:470}
     .difference {display:inline}
     .session>.icon {grid-area:arrow}
     .session-head {margin:0 0 4px}
-    .trend-value {gap:10px}
+    .trend-value {gap:10px; font-size:13px; flex-wrap:wrap}
+    .trend-value .gap-key {padding:0; margin-left:0}
     #trend {margin-top:19px}
     .trend-value span {padding-left:10px}
+    .trend-value strong {font-size:27px}
     .tick.skip {display:none}
-    .plot {margin-left:37px; margin-right:12px; height:148px}
+    .plot {margin-left:38px; margin-right:12px; height:148px; font-size:12px}
+    .tip small {font-size:12px}
+    .tip {max-width:180px}
     .tip {font-size:12px; padding:6px 9px}
 }
-@container (min-width:481px) and (max-width:570px) {
-    .switch button {padding:0 10px}
-    .headings span:nth-child(4) {font-size:11px}
+@container (min-width:466px) and (max-width:570px) {
+    .switch button {padding:0 7px; font-size:13px}
+    .headings span:nth-child(4) {font-size:12px}
     .identity {gap:6px}
+    .name #athlete-title {font-size:26px}
+    .trend-top {gap:5px}
+    .trend-top h3 {font-size:18px}
     .actions {gap:0}
+    .actions span {min-width:46px}
     .actions>button:last-child:not([data-step]) {padding:0 8px; font-size:13px}
     .name p {font-size:13px}
+    .name p span+span:not(:empty):before {margin:0 5px}
 }
 @media (min-width:900px) {
-    #roster {contain:size}
+    #roster {contain:size; overscroll-behavior:contain}
+    .actions #reviewed {min-width:164px}
+    .actions {align-self:flex-start; margin-top:10px}
+    .name {flex:1 1 175px}
+    .actions {flex:none}
     #workspace {grid-template-rows:minmax(min-content,auto)}
     #athletes {min-height:0}
     #profile {padding-bottom:26px}
+}
+@media (min-width:900px) and (max-width:1070px) {
+    .actions #reviewed {min-width:140px}
 }
 @media (min-width:900px) and (max-height:940px) {
     .bar {height:60px}
@@ -427,7 +475,8 @@ li {padding:0 0 8px 4px}
     #filters button {gap:4px}
     .athlete {gap:8px}
     .progress {max-width:49px}
-    .more {font-size:11px}
+    .why {font-size:13px}
+    .more {font-size:12px}
 }
 @media (max-width:899px) {
     :root {--gap:22px; --wide:24px}
@@ -444,6 +493,8 @@ li {padding:0 0 8px 4px}
     #athletes {border-radius:12px; border-right:0}
     #filters {justify-content:flex-start; gap:30px}
     #roster {height:auto; min-height:0; flex:auto; overflow:visible}
+    .athlete>.icon {display:block}
+    .athlete {grid-template-columns:1fr 46px 14px}
     .athlete:last-child {border-bottom:0; border-radius:0 0 12px 12px}
     .athlete[aria-pressed=true]:not(:hover) {background:none; box-shadow:none}
     .athlete[aria-pressed=true]>.icon {color:var(--quiet)}
@@ -458,10 +509,10 @@ li {padding:0 0 8px 4px}
     }
     .actions>button:last-child:not([data-step]) {margin-left:auto; padding:0 16px}
     .actions [data-step] {background:var(--panel); border:1px solid var(--edge)}
-    .actions span {min-width:52px; text-align:center}
-    .show-detail+section+footer {padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+    .actions span {min-width:48px}
+    .show-detail:not([hidden])+section+footer {padding-bottom:calc(86px + env(safe-area-inset-bottom))}
     body:has(.show-detail:not([hidden])) #toast {bottom:calc(84px + env(safe-area-inset-bottom))}
-    html {scroll-padding-bottom:84px}
+    html:has(.show-detail:not([hidden])) {scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
     button,.picker,.search {min-width:44px; min-height:44px}
     input, select {font-size:16px}
     .log-row {grid-template-columns:1.4fr .8fr 1fr; gap:6px; padding:12px 0; font-size:13px}
@@ -483,27 +534,35 @@ li {padding:0 0 8px 4px}
     .brand {font-size:25px; gap:6px}
     .brand i {width:30px; height:28px}
     #summary span,#rate {display:none}
-    #summary {padding:0; margin:0; border:0}
+    #summary {padding:0; margin:0; background:none}
     #sheet {font-size:13px; padding:0 6px; margin:0; border:0}
     #about {position:absolute; bottom:1px; right:0; margin:0; font-size:12px; gap:4px}
     nav {margin:0; gap:22px}
-    .controls {height:60px}
+    .controls {height:50px}
+    #workspace, #log {margin-inline:calc(-1 * var(--pad)); border-radius:0}
+    #athletes {border-radius:0}
+    #profile {padding-top:0}
+    #back {margin-bottom:5px}
+    .identity {margin-bottom:16px}
     .week {margin-left:-7px}
     #summary:after {content:"Summary"; font-size:13px}
     .week .picker {gap:5px; font-size:14px}
     .week .picker .icon:first-child {display:none}
-    .roster-head {padding:9px var(--gap) 13px}
-    #filters {height:44px; margin:0 0 13px; justify-content:space-between; gap:8px}
+    .roster-head {position:relative; padding:0 var(--gap) 6px}
+    .roster-head .line {position:absolute; right:var(--gap); top:0}
+    .roster-head h1, #rules span {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
+    #rules {margin-right:-8px}
+    #rules .icon {width:18px}
+    #filters {height:44px; margin:0 44px 9px 0; gap:8px; justify-content:space-between}
     #filters button {font-size:13px}
     h1 {font-size:21px}
-    .who strong {font-size:15px}
-    .why {font-size:12px; gap:4px}
-    .athlete {min-height:75px; gap:6px; grid-template-columns:1fr 46px 14px}
+    .why {font-size:13px; gap:4px}
+    .athlete {min-height:72px; gap:6px; grid-template-columns:1fr 46px 14px}
     #log .line {flex-wrap:wrap; margin-bottom:8px}
     #log .search {width:100%}
-    .log-row {font-size:12px; grid-template-columns:1.3fr .8fr 1fr}
+    .log-row {font-size:13px; grid-template-columns:1.3fr .8fr 1fr}
     .log-row .badge {white-space:normal}
-    .session-head span {font-size:12px}
+    .session-head span {font-size:13px}
     .dialog-head {padding:6px 16px}
     #content {padding:14px}
     #content .quiet {margin:8px 0 10px}
@@ -532,15 +591,52 @@ li {padding:0 0 8px 4px}
     #sheet {font-size:12px}
     #about {font-size:11px; gap:0; margin:0}
     #about .icon,#summary:after {display:none}
-    #filters {gap:2px}
+    #filters {gap:2px; margin-right:40px}
+    .progress {font-size:12px}
+    .switch button {font-size:12px}
+    .session .pair>span:not(.sr) {width:auto; margin:0 2px 0 0}
+    .session:not(.headings) {gap:3px 4px}
+    .name p {font-size:13px}
+    .session .exercise strong {font-size:14px}
     #filters button {padding-inline:0; font-size:12px}
-    .session-head span {font-size:11px}
+    .session-head span {font-size:12px}
     .actions>button:last-child:not([data-step]) {padding:0 10px; font-size:13px}
     .file-actions {gap:7px}
     .file-actions button {padding:0 8px}
 }
+@media (max-width:480px) and (max-height:750px) {
+    .session:not(.headings) {min-height:59px; padding-block:6px}
+    #trend {margin-top:12px}
+    .identity {margin-bottom:10px}
+}
+/* A short settling motion indicates what changed. Inputs and action targets never wait. */
+@media (prefers-reduced-motion:no-preference) {
+    body, header, #workspace, #athletes, #log, .actions, .search, .switch {
+        transition:background-color .16s ease-out, color .14s ease-out;
+    }
+    button, .picker {transition:background-color .12s, color .12s, box-shadow .12s, scale .1s}
+    button:enabled:active:not(.point,.session,.athlete,.log-row,.summary-row,[data-nav],[data-filter]) {scale:.975}
+    :is(nav,#filters) button {position:relative; border-color:transparent!important}
+    :is(nav,#filters) button:after {
+        content:""; position:absolute; bottom:-2px; left:0; right:0; height:2px; background:var(--accent);
+        scale:.45 1; opacity:0; transition:scale .16s ease-out, opacity .12s;
+    }
+    :is(nav,#filters) button:is([aria-current="page"],[aria-pressed=true]):after {scale:1; opacity:1}
+    .switch:before {transition:translate .18s cubic-bezier(.2,.7,.25,1)}
+    dialog, dialog::backdrop {
+        transition:opacity .14s, translate .17s ease-out, display .17s allow-discrete, overlay .17s allow-discrete;
+    }
+    dialog:not([open]), dialog:not([open])::backdrop {opacity:0; pointer-events:none}
+    dialog:not([open]) {translate:0 6px}
+    @starting-style {
+        dialog[open] {opacity:0; translate:0 6px}
+        dialog[open]::backdrop {opacity:0}
+        #toast:not(:empty) {opacity:0; translate:0 4px}
+    }
+    #toast {transition:opacity .13s, translate .14s ease-out}
+}
 @media (prefers-reduced-motion: reduce) {
-    * {transition:none!important; animation:none!important; scroll-behavior:auto!important}
+    *, *::before, *::after {transition:none!important; animation:none!important; scroll-behavior:auto!important}
 }
 @media (forced-colors: active) {
     [aria-pressed=true], [aria-current=page] {outline:2px solid Highlight; outline-offset:-3px}

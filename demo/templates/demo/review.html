@@ -59,7 +59,7 @@
     <div id="workspace">
       <section id="athletes" aria-label="Athlete roster">
         <div class="roster-head">
-          <div class="line"><h1>Review queue</h1><button id="rules"><i data-icon="info"></i>Flag rules</button></div>
+          <div class="line"><h1>Review queue</h1><button id="rules" title="Flag rules" aria-label="Flag rules"><i data-icon="info"></i><span>Flag rules</span></button></div>
           <div id="filters" role="group" aria-label="Review status">
             <button data-filter="pending" aria-pressed="true">To review <b></b></button>
             <button data-filter="reviewed">Reviewed <b></b></button>
@@ -88,7 +88,37 @@
         </div>
         <div id="roster"></div>
       </section>
-      <section id="profile" aria-label="Athlete detail" tabindex="-1"></section>
+      <section id="profile" aria-label="Athlete detail" tabindex="-1">
+        <div class="empty" id="empty-profile" hidden>Choose another view to inspect a training week.</div>
+        <div id="detail">
+          <button id="back"><i data-icon="back"></i> Review queue</button>
+          <div class="identity">
+            <div class="name">
+              <h2 tabindex="-1" id="athlete-title"></h2>
+              <p><span id="completion"></span><span id="flag-count"></span><span id="review-status"></span></p>
+            </div>
+            <div class="actions">
+              <button data-step="-1" aria-label="Previous athlete"><i data-icon="left"></i></button>
+              <span id="position"></span>
+              <button data-step="1" aria-label="Next athlete"><i data-icon="right"></i></button>
+              <button id="reviewed" class="solid"></button>
+            </div>
+          </div>
+          <div class="line session-head"><h3>Sessions</h3><span>Open a row for source sets</span><span class="short-day">RPE plan → actual</span></div>
+          <div class="session headings" aria-hidden="true"><span>Day</span><span>Lift</span><span>Logged</span>
+            <span>RPE plan → actual</span><span>Δ RPE</span></div>
+          <div id="sessions"></div>
+          <section id="trend" aria-label="Lift history">
+            <div class="trend-top">
+              <h3>Top set trend</h3>
+              <div class="switch" role="group" aria-label="Select lift"></div>
+              <button id="values" aria-label="Show values as a list" title="Show values as a list"><i data-icon="table"></i></button>
+            </div>
+            <p id="criteria"></p>
+            <div id="chart"></div>
+          </section>
+        </div>
+      </section>
     </div>
     <section id="log" hidden aria-label="Training log">
       <div class="line"><h1>Training log</h1>

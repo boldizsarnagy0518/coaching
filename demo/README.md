@@ -1,6 +1,6 @@
 # SetPrism · training analytics for strength coaches
 
-[Project overview](../README.md) · Updated 19 December 2026 · [Visual walkthrough](../docs/visual-review.md) · [Synthetic spreadsheet](sample.csv)
+[Project overview](../README.md) · Updated 21 December 2026 · [Visual walkthrough](../docs/visual-review.md) · [Synthetic spreadsheet](sample.csv)
 
 ## Responsibility
 
@@ -59,6 +59,12 @@ Open **/demo/**. No seed command or login is required. The database override iso
 
 The fixed schedule makes omissions detectable and keeps every row traceable. It deliberately rules out general parsing, separate athlete workbooks, different calendars, open-week cutoffs and arbitrary CSV layouts. The journal's [transfer preview](../docs/data-transfer/README.md) is a separate, authenticated workflow. Its export lacks the fields and stable keys needed by this example. There is no persistent storage, live client data, billing, MCP change or Google OAuth.
 
+## Interaction and rendering
+
+The template keeps the review controls and four session buttons mounted. Choosing another athlete changes two roster selections, the detail and the trend. Filtering reconciles the ordered buttons by athlete ID. A surviving selected athlete keeps their chart when searching or sorting. A week change that drops the selected athlete from the filtered list closes the phone detail. An explicit review still advances to the next task. The training log reuses the current week’s rows and removes unmatched records from the displayed list. Loading a new sample invalidates the previous data, even when its IDs match.
+
+The figure shows the last comparable load. Focus or hover a column for the exact value and source, or select it to inspect the set. A missing value has a clickable × below the scale. The table view exposes all values. Reduced motion skips the selection, dialog and content transitions.
+
 ## Verification
 
 Run the following checks from the repository root. The JavaScript tests use Node 24 and its built-in test runner, with no npm install. Node is needed only for these checks.
@@ -72,9 +78,21 @@ uv run coverage report
 node --test demo/metrics.test.mjs
 ```
 
-The local run passed 113 Django tests with 97% coverage including branches, and nine JavaScript tests. Ruff and the Django checks passed with no migration changes. [Python tests](tests.py) cover fixture equality, stable keys, method restrictions, no database access and isolation from signed-in coaches. [Export tests](test_export.py) cover the publish directory, canonical origin, social image, exact file list and path checks. [JavaScript tests](metrics.test.mjs) cover counts, alert thresholds, missingness, trend eligibility, dates, source keys and valid and invalid CSV edits. Coverage reported by Python excludes browser JavaScript.
+See the [current local verification results](../docs/implementation-status.md). [Python tests](tests.py) cover fixture equality, stable keys, method restrictions, no database access and isolation from signed-in coaches. [Export tests](test_export.py) cover the publish directory, canonical origin, social image, exact file list and path checks. [JavaScript tests](metrics.test.mjs) cover counts, alert thresholds, missingness, trend eligibility, dates, source keys and valid and invalid CSV edits. Coverage reported by Python excludes browser JavaScript.
 
 Browser checks included the desktop and phone layouts, week and athlete changes, accents in search, filters, marking and reset, summary, chart drill-down, an invalid file and a corrected RPE value. See [the verification record](../docs/visual-review.md#browser-checks) for what was exercised. Responsive checks used browser viewport emulation. Physical devices remain untested. No real Sheets account, private connection or hosted instance was tested.
+
+### Optional browser regressions
+
+With the standalone site running on port 8894, run [the browser suite](review.browser.mjs) in another terminal. It needs Chrome and Playwright for development only. If needed, put Playwright in an ignored tools folder.
+
+```powershell
+npm install --prefix .local/browser-check --no-save playwright@1.66.0
+$env:NODE_PATH = (Resolve-Path .local/browser-check/node_modules).Path
+node --test demo/review.browser.mjs
+```
+
+All six browser tests passed locally. They exercise keyboard focus, consecutive reviews, week changes, real coordinate taps on an emulated phone, motion preferences, search and repeated imports. These optional checks run separately from the dependency-free JavaScript tests and the deployment build.
 
 ## Next steps
 
