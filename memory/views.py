@@ -25,11 +25,12 @@ def athlete_memory(request, pk):
     form = MemoryForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         try:
-            services.create_memory(request.user, athlete, _input(form), MemorySource.COACH)
+            memory = services.create_memory(request.user, athlete, _input(form), MemorySource.COACH)
         except services.MemoryRuleError as exc:
             form.add_error(None, str(exc))
         else:
             messages.success(request, "Bejegyzés mentve az aktív emlékek közé.")
+            _mention_similar(request, memory)
             return redirect("athlete-memory", pk=athlete.pk)
     memories = list(athlete.memories.select_related("possible_duplicate_of").prefetch_related("revisions").exclude(status=MemoryStatus.REJECTED))
     active = [m for m in memories if m.status == MemoryStatus.ACTIVE]
@@ -40,6 +41,13 @@ def athlete_memory(request, pk):
         "proposals": [m for m in memories if m.status == MemoryStatus.PROPOSED],
         "resolved": [m for m in memories if m.status == MemoryStatus.RESOLVED],
     })
+
+
+def _mention_similar(request, memory):
+    # A proposal shows its own hint until it is reviewed; an active entry only needs this one message.
+    if memory.status == MemoryStatus.ACTIVE and memory.possible_duplicate_of:
+        messages.warning(request, f"Hasonló bejegyzés már van: „{memory.possible_duplicate_of.content}”. "
+            "Ha az új váltja fel, zárd le a régit.")
 
 
 def _input(form):
@@ -61,6 +69,7 @@ def edit_memory(request, pk):
             form.add_error(None, str(exc))
         else:
             messages.success(request, "Bejegyzés módosítva.")
+            _mention_similar(request, memory)
             return redirect("athlete-memory", pk=memory.athlete_id)
     return render(request, "training/form.html", {"form": form, "title": f"Bejegyzés szerkesztése · {memory.athlete.name}",
         "back_url": reverse("athlete-memory", args=[memory.athlete_id]), "back_label": "Emlékek"})

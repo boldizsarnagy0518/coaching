@@ -40,15 +40,62 @@ class MemoryRuleTests(TestCase):
             services.create_memory(self.other, self.athlete, entry(), MemorySource.COACH)
         self.assertFalse(AthleteMemory.objects.exists())
 
-    def test_near_duplicates_are_rejected_per_category(self):
-        services.create_memory(self.coach, self.athlete, entry(), MemorySource.COACH)
-        for text in ["jobb térd fáj mély guggolásnál!", "Jobb térd fáj mély guggolásnál, főleg reggel",
-                "Jobb térd fáj a mély guggolásnál"]:
-            with self.subTest(text=text), self.assertRaises(services.DuplicateMemoryError):
-                services.create_memory(self.coach, self.athlete, entry(text), MemorySource.COACH)
-        # Same text in another category, or a resolved entry, does not block a new one.
-        services.create_memory(self.coach, self.athlete, entry(category="technique"), MemorySource.COACH)
-        self.assertEqual(AthleteMemory.objects.count(), 2)
+    def test_only_the_same_statement_is_refused(self):
+        services.create_memory(self.coach, self.athlete, entry(exercise="Guggolás"), MemorySource.COACH)
+        for text in ["jobb térd fáj mély guggolásnál!", " Jobb térd  fáj mély guggolásnál. "]:
+            for source in MemorySource.values:
+                with self.subTest(text=text, source=source), self.assertRaises(services.DuplicateMemoryError):
+                    services.create_memory(self.coach, self.athlete,
+                        entry(text, exercise=" guggolás", reason="Visszatérő térdpanasz"), source)
+        # The same words about another category, exercise or athlete are separate facts.
+        second = Athlete.objects.create(coach=self.coach, name="Szintetikus B")
+        for athlete, data in [(self.athlete, entry(category="technique", exercise="Guggolás")),
+                (self.athlete, entry(exercise="Szünetes guggolás")), (second, entry(exercise="Guggolás"))]:
+            with self.subTest(athlete=athlete.pk, data=data):
+                services.create_memory(self.coach, athlete, data, MemorySource.COACH)
+        self.assertEqual(AthleteMemory.objects.count(), 4)
+
+    def test_changed_observation_is_kept_with_a_hint(self):
+        cases = [
+            ("Bal térd fáj guggolásnál", "Bal térd fáj guggolásnál, már lépcsőzésnél és éjszaka is"),
+            ("Bal térd fáj guggolásnál, főleg reggel", "Bal térd fáj guggolásnál"),
+            ("Bal térd fáj mély guggolásnál", "Jobb térd fáj mély guggolásnál"),
+            ("Bal térd fájdalom guggolásnál 3/10", "Bal térd fájdalom guggolásnál 8/10"),
+            ("Bal térd fáj guggolásnál", "Bal térd nem fáj guggolásnál"),
+            ("Térdfájdalom <140 kg guggolásnál", "Térdfájdalom >140 kg guggolásnál"),
+        ]
+        for source in MemorySource.values:
+            for before, after in cases:
+                with self.subTest(source=source, after=after):
+                    athlete = Athlete.objects.create(coach=self.coach, name="Szintetikus eset")
+                    first = services.create_memory(self.coach, athlete, entry(before), MemorySource.COACH)
+                    changed = services.create_memory(self.coach, athlete,
+                        entry(after, reason="Változott a korábbi panasz"), source)
+                    self.assertEqual((changed.content, changed.possible_duplicate_of), (after, first))
+                    first.refresh_from_db()
+                    self.assertEqual((first.content, first.status), (before, MemoryStatus.ACTIVE))
+
+    def test_hint_points_to_the_closest_entry(self):
+        closest = services.create_memory(self.coach, self.athlete, entry("Bal térd fáj mély guggolásnál 3/10"),
+            MemorySource.COACH)
+        services.create_memory(self.coach, self.athlete, entry("Bal térd fáj mély guggolásnál 8/10"),
+            MemorySource.COACH)
+        changed = services.create_memory(self.coach, self.athlete, entry("Jobb térd fáj mély guggolásnál 3/10"),
+            MemorySource.COACH)
+        self.assertEqual(changed.possible_duplicate_of, closest)
+
+    def test_changed_proposal_can_replace_the_earlier_entry(self):
+        first = services.create_memory(self.coach, self.athlete, entry("Bal térd fáj guggolásnál 3/10"),
+            MemorySource.COACH)
+        result = mcp_tools.propose_memory(self.coach, self.athlete.pk, PAIN, "Bal térd fáj guggolásnál 8/10",
+            "Romlott a korábbi panasz")
+        self.assertTrue(result["saved"])
+        self.assertEqual(result["possible_duplicate_of"]["id"], first.pk)
+        self.assertIn("possible repeat", result["note"])
+        services.approve(self.coach, AthleteMemory.objects.get(pk=result["memory"]["id"]))
+        services.resolve(self.coach, first)
+        active = mcp_tools.get_athlete_context(self.coach, self.athlete.pk)["active_memories"]
+        self.assertEqual([m["content"] for m in active], ["Bal térd fáj guggolásnál 8/10"])
 
     def test_same_exercise_ai_proposal_is_kept_as_possible_duplicate(self):
         reason = "Visszatérő vállpanasz fekvenyomásnál"
@@ -162,6 +209,20 @@ class MemoryViewTests(TestCase):
         self.assertContains(response, "Túl rövid bejegyzés")
         self.assertFalse(AthleteMemory.objects.exists())
 
+    def test_coach_is_told_about_a_similar_entry(self):
+        data = {"category": PAIN, "content": "Bal térd fáj mély guggolásnál", "observed_on": "2026-10-17"}
+        self.assertNotContains(self.client.post(self.url, data, follow=True), "Hasonló bejegyzés")
+        response = self.client.post(self.url, {**data, "content": "Jobb térd fáj mély guggolásnál"}, follow=True)
+        self.assertContains(response, "Hasonló bejegyzés már van: „Bal térd fáj mély guggolásnál”")
+        self.assertEqual(AthleteMemory.objects.filter(status=MemoryStatus.ACTIVE).count(), 2)
+        memory = AthleteMemory.objects.get(content__startswith="Jobb")
+        response = self.client.post(reverse("memory-edit", args=[memory.pk]), {**data, "expected_revision": 0,
+            "content": "Bal térd nem fáj mély guggolásnál"}, follow=True)
+        self.assertContains(response, "Hasonló bejegyzés már van: „Bal térd fáj mély guggolásnál”")
+        response = self.client.post(self.url, data)
+        self.assertContains(response, "Már van ugyanilyen bejegyzés")
+        self.assertEqual(AthleteMemory.objects.count(), 2)
+
     def test_review_actions(self):
         memory = services.create_memory(self.coach, self.athlete, entry(reason="Visszatérő, fontos panasz"),
             MemorySource.AI_PROPOSAL)
@@ -255,8 +316,11 @@ class MemoryEditTests(TestCase):
         self.memory.refresh_from_db()
         self.assertEqual(self.memory.edited_by, self.coach)
         self.assertIn("hétfőn", self.memory.content)
+        self.assertIsNone(self.memory.possible_duplicate_of)
         with self.assertRaises(services.DuplicateMemoryError):
-            services.update_memory(self.coach, self.second, entry("jobb térd fáj mély guggolásnál"))
+            services.update_memory(self.coach, self.second, entry("jobb térd fáj mély guggolásnál, főleg hétfőn"))
+        services.update_memory(self.coach, self.second, entry("Jobb térd fáj mély guggolásnál"))
+        self.assertEqual(self.second.possible_duplicate_of, self.memory)
         with self.assertRaises(services.MemoryRuleError):
             services.update_memory(self.coach, self.second, entry("rövid"))
         with self.assertRaises(PermissionError):
@@ -276,7 +340,7 @@ class MemoryEditTests(TestCase):
         self.assertContains(response, "szerkesztve")
         response = self.client.post(url, {"expected_revision": 1, "category": PAIN, "content": "Bal váll húzódik fekvenyomás alján",
             "observed_on": "2026-10-17"})
-        self.assertContains(response, "Már van hasonló bejegyzés")
+        self.assertContains(response, "Már van ugyanilyen bejegyzés")
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(url).status_code, 404)
 

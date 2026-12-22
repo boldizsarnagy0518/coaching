@@ -1,6 +1,6 @@
 # Athlete memory and MCP server
 
-[Project overview](../README.md) · Updated 21 December 2026
+[Project overview](../README.md) · Updated 22 December 2026
 
 ## Responsibility
 
@@ -13,7 +13,7 @@ A curated, per-athlete "second memory" for the coach: durable facts such as pain
 | Data model | `AthleteMemory`: category, content, optional exercise and reason, observation date, status, source, creator, reviewer | Free-form tags, attachments, links to a specific session or plan version |
 | Coach entry (web) | **Emlékek** page from the athlete page; entries are active immediately; active and proposed entries can be edited under the same rules (marked "szerkesztve") | Side-by-side revision comparison |
 | Coach review | Approve / reject AI proposals; resolve and reactivate active entries | Bulk review, notifications |
-| Selection rules | Fixed categories, 12–300 characters, near-duplicate rejection, AI proposals on a category and exercise that already has an open entry are marked "possible repeat" for the coach, reason required for unsolicited suggestions, max 10 pending proposals per athlete | Expiry dates, automatic review reminders for old entries |
+| Selection rules | Fixed categories, 12–300 characters, the same statement about the same exercise is refused, similar wording is kept with a "possible repeat" hint, AI proposals on a category and exercise that already has an open entry get the same hint, reason required for unsolicited suggestions, max 10 pending proposals per athlete | Expiry dates, automatic review reminders for old entries |
 | MCP server | Local stdio server for one coach: list athletes, athlete context, search, propose, queue an explicit request, propose session changes and batch reschedules | Remote/hosted access, athlete-side AI, in-app chat |
 
 Main files: [models.py](models.py), [services.py](services.py) (write and review rules), [views.py](views.py), [mcp_tools.py](mcp_tools.py) (tool logic), [run_mcp_server.py](management/commands/run_mcp_server.py) (MCP wiring and AI instructions), [tests.py](tests.py). Screen: [athlete_memory.html](../templates/memory/athlete_memory.html).
@@ -26,7 +26,7 @@ Main files: [models.py](models.py), [services.py](services.py) (write and review
 | Coach tells the AI "remember that…" → `save_memory_on_coach_request` | `ai_coach_request` | Pending until reviewed in the journal |
 | AI notices a durable fact on its own → `propose_memory` (reason required) | `ai_proposal` | Proposed; becomes active only after coach approval |
 
-Both MCP memory tools queue proposals, share the same pending limit and can flag a similar topic. A successful `saved` result means that the proposal was stored. The client cannot authenticate a coach's intent by choosing a tool name. Previously active chat entries retain their original status. No automatic retroactive approval was recorded.
+Both MCP memory tools queue proposals, share the same pending limit and can flag similar wording or a shared topic. A successful `saved` result means that the proposal was stored. The client cannot authenticate a coach's intent by choosing a tool name. Previously active chat entries retain their original status. No automatic retroactive approval was recorded.
 
 Each edit or decision checks ownership and revision under lock. A stale form requires a fresh review. `MemoryRevision` stores the old fields for edits and the actor, time and statuses for every subsequent change. The journal shows earlier wording and transitions to the owning coach. Prior wording cannot be recovered for edits made before this migration. Revision history and set notes are excluded from MCP context. The unscoped model editor was removed from Django admin.
 
@@ -60,8 +60,9 @@ Tools: `list_athletes`, `get_athlete_context` (active memories, pending count, l
 | Fixed categories, no "other" | Forces each entry to be a specific, durable coaching fact | Something that fits no category is not stored |
 | Unsolicited AI suggestions need a reason and approval | The AI must not fill the memory with low-value or wrong items | The coach has to review proposals regularly |
 | Explicit requests still require in-app approval | Client intent is unverified | Existing clients retain the same tool signature and receive a pending status |
-| Near-duplicate check (normalised text, containment, similarity ≥ 0.85) within open entries of the same category | Rephrased repeats should not pile up | Very different wording of the same fact can still get through; this is a heuristic |
-| An AI proposal on the same category and exercise (case-insensitive) as an open entry is kept but marked `possible_duplicate_of`; the AI is told, and the memory page shows "Lehetséges ismétlés" with the existing entry | The 6 November dry run showed a rephrased shoulder complaint passing the text check. Refusing it outright (first fix) would also drop a genuinely new problem on the same exercise, e.g. a second technique issue in the squat; replaced by a hint on 8 November at the user's decision | The coach has to judge these proposals; without an exercise only the text check applies |
+| Only the same statement about the same exercise is refused, within open entries of the same category. Case, spacing and closing punctuation are ignored | Decided on 22 December. The earlier check also refused contained or similar text (≥ 0.85). It dropped a worsening knee, the other knee, pain rising from 3/10 to 8/10 and "no longer hurts", because these differ from the old entry by a word or a number | A rephrased repeat can reach the review queue. The pending cap still limits it |
+| Similar text (containment or similarity ≥ 0.85) is saved and linked through `possible_duplicate_of`. A proposal shows the hint until review, a direct coach entry shows it once after saving, and the AI receives the existing entry | The coach can tell a repeat from a change, a text comparison cannot | If the new entry replaces the old one, the coach resolves the old one by hand. Until then both are active |
+| An AI proposal on the same category and exercise (case-insensitive) as an open entry is kept but marked `possible_duplicate_of`; the AI is told, and the memory page shows "Lehetséges ismétlés" with the existing entry | The 6 November dry run showed a rephrased shoulder complaint passing the text check. Refusing it outright (first fix) would also drop a genuinely new problem on the same exercise, e.g. a second technique issue in the squat; replaced by a hint on 8 November at the user's decision | The coach has to judge these proposals; without an exercise only the similar-text hint applies |
 | Recent sessions carry their `session_id` | `move_rest` targets today's partly logged session, which is not among the upcoming ones | – |
 | Pending proposal cap (10 per athlete) | An over-eager AI cannot flood the review queue | Further proposals are refused until the coach reviews |
 | Limited edit and decision history | Preserve context across a wording change, approval or resolution | Historical memory text is sensitive and requires the same protections as the original |
@@ -73,7 +74,7 @@ Tools: `list_athletes`, `get_athlete_context` (active memories, pending count, l
 
 ## Verification
 
-`uv run python manage.py test memory` covers coach isolation, stale revisions, selection rules, transitions and tool calls through FastMCP. See [current verification](../docs/implementation-status.md) and [error isolation tests](../ops/tests.py).
+`uv run python manage.py test memory` covers coach isolation, stale revisions, selection rules, changed observations from every source, transitions and tool calls through FastMCP. See [current verification](../docs/implementation-status.md) and [error isolation tests](../ops/tests.py).
 
 A manual stdio smoke test with the official MCP Python client (initialize, list tools, call `list_athletes`) succeeded against a temporary local account that was removed afterwards. On 6 November 2026 the ten trial scenarios were run against the demo database from Claude Code (not Claude Desktop), with the same model writing the coach messages and answering, so the AI-behaviour scores are self-assessed. Server-side findings: a rephrased duplicate proposal was accepted (fixed by the same-topic rule) and today's session id was missing from the context (fixed). The earlier plan-wide staleness and session-ordering issues were subsequently addressed by per-session version checks and explicit ordering. The Claude Desktop run with a real coach has not been done yet.
 

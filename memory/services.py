@@ -3,9 +3,10 @@
 Selection rules keep the memory small and useful:
 - every entry needs a known category and a short, specific statement;
 - AI-initiated entries are only proposals and need a reason and coach approval;
-- near-duplicates of an existing open entry are rejected;
-- a new AI proposal on a category and exercise that an open entry already covers is kept, but marked
-  as a possible duplicate of that entry, so the coach decides (a real new problem is not lost);
+- only a repeat of the same statement about the same exercise in an open entry is rejected;
+- similar wording is kept and marked as a possible duplicate, because a change (other side, worse, better)
+  often differs by one word; an AI proposal on a category and exercise that an open entry already covers
+  gets the same mark, so the coach decides and new information is not lost;
 - the number of pending proposals per athlete is capped.
 """
 import re
@@ -25,7 +26,7 @@ MIN_CONTENT_LENGTH = 12
 MAX_CONTENT_LENGTH = 300
 MIN_REASON_LENGTH = 12
 MAX_PENDING_PROPOSALS = 10
-DUPLICATE_SIMILARITY = 0.85
+HINT_SIMILARITY = 0.85
 OPEN_STATUSES = (MemoryStatus.PROPOSED, MemoryStatus.ACTIVE)
 
 
@@ -36,7 +37,7 @@ class MemoryRuleError(ValueError):
 class DuplicateMemoryError(MemoryRuleError):
     def __init__(self, existing):
         self.existing = existing
-        super().__init__(f"Már van hasonló bejegyzés (#{existing.pk}): {existing.content}")
+        super().__init__(f"Már van ugyanilyen bejegyzés (#{existing.pk}): {existing.content}")
 
 
 @dataclass(frozen=True)
@@ -52,18 +53,36 @@ def normalize(text):
     return re.sub(r"[^\w]+", " ", text.lower()).strip()
 
 
-def find_duplicate(athlete, category, content, exclude_pk=None):
-    """Return an open entry in the same category that says essentially the same thing."""
+def _statement(text):
+    """Only case, spacing and closing punctuation are ignored; any other difference can carry meaning."""
+    return " ".join(text.casefold().split()).rstrip(" .!")
+
+
+def find_duplicate(athlete, category, content, exercise="", exclude_pk=None):
+    """Return an open entry in the same category with the same statement about the same exercise."""
+    target = (_statement(content), _statement(exercise))
+    for existing in athlete.memories.filter(category=category, status__in=OPEN_STATUSES).exclude(pk=exclude_pk):
+        if (_statement(existing.content), _statement(existing.exercise)) == target:
+            return existing
+    return None
+
+
+def find_similar(athlete, category, content, exclude_pk=None):
+    """Return the closest open entry in the same category, for a hint and never for a refusal.
+
+    Text similarity cannot tell a repeat from a change: "left" and "right", 3/10 and 8/10, or "hurts" and
+    "no longer hurts" all read almost the same.
+    """
     target = normalize(content)
+    closest, best = None, 0
     for existing in athlete.memories.filter(category=category, status__in=OPEN_STATUSES).exclude(pk=exclude_pk):
         other = normalize(existing.content)
         if not other:
             continue
-        if target == other or target in other or other in target:
-            return existing
-        if SequenceMatcher(None, target, other).ratio() >= DUPLICATE_SIMILARITY:
-            return existing
-    return None
+        score = 1 if target in other or other in target else SequenceMatcher(None, target, other).ratio()
+        if score > best:
+            closest, best = existing, score
+    return closest if best >= HINT_SIMILARITY else None
 
 
 def find_same_topic(athlete, category, exercise, exclude_pk=None):
@@ -77,6 +96,14 @@ def find_same_topic(athlete, category, exercise, exclude_pk=None):
         return None
     return athlete.memories.filter(category=category, exercise__iexact=exercise,
         status__in=OPEN_STATUSES).exclude(pk=exclude_pk).order_by("pk").first()
+
+
+def _possible_duplicate(athlete, data, content, status, exclude_pk=None):
+    """Similar wording is worth a hint for every entry, a shared topic only for a proposal under review."""
+    similar = find_similar(athlete, data.category, content, exclude_pk)
+    if similar or status != MemoryStatus.PROPOSED:
+        return similar
+    return find_same_topic(athlete, data.category, data.exercise, exclude_pk)
 
 
 def _validate(athlete, data, source, exclude_pk=None):
@@ -96,7 +123,7 @@ def _validate(athlete, data, source, exclude_pk=None):
         pending = athlete.memories.filter(status=MemoryStatus.PROPOSED).exclude(pk=exclude_pk).count()
         if exclude_pk is None and pending >= MAX_PENDING_PROPOSALS:
             raise MemoryRuleError("Túl sok jóváhagyásra váró javaslat; előbb az edző nézze át őket.")
-    duplicate = find_duplicate(athlete, data.category, content, exclude_pk)
+    duplicate = find_duplicate(athlete, data.category, content, data.exercise, exclude_pk)
     if duplicate:
         raise DuplicateMemoryError(duplicate)
     return content, reason[:MAX_CONTENT_LENGTH]
@@ -115,7 +142,7 @@ def create_memory(coach, athlete, data, source):
         log_event("memory.refused", athlete=athlete.pk, rule=rule)
         raise
     status = MemoryStatus.ACTIVE if source == MemorySource.COACH else MemoryStatus.PROPOSED
-    related = find_same_topic(athlete, data.category, data.exercise) if status == MemoryStatus.PROPOSED else None
+    related = _possible_duplicate(athlete, data, content, status)
     memory = AthleteMemory.objects.create(
         athlete=athlete, category=data.category, content=content, exercise=data.exercise.strip()[:120],
         reason=reason, observed_on=data.observed_on or timezone.localdate(), status=status, source=source,
@@ -157,8 +184,7 @@ def update_memory(coach, memory, data):
     _remember(coach, memory, memory.status, category=memory.category, content=memory.content,
         reason=memory.reason, exercise=memory.exercise, observed_on=memory.observed_on.isoformat(),
         possible_duplicate_of=memory.possible_duplicate_of_id)
-    if memory.status == MemoryStatus.PROPOSED:
-        memory.possible_duplicate_of = find_same_topic(memory.athlete, data.category, data.exercise, memory.pk)
+    memory.possible_duplicate_of = _possible_duplicate(memory.athlete, data, content, memory.status, memory.pk)
     memory.category, memory.content, memory.reason = data.category, content, reason
     memory.exercise = data.exercise.strip()[:120]
     memory.observed_on = data.observed_on or memory.observed_on
@@ -174,7 +200,7 @@ def _review(coach, memory, allowed_from, new_status):
     if memory.status not in allowed_from:
         raise MemoryRuleError("Ez a bejegyzés ebben az állapotban nem módosítható.")
     if new_status == MemoryStatus.ACTIVE:
-        duplicate = find_duplicate(memory.athlete, memory.category, memory.content, memory.pk)
+        duplicate = find_duplicate(memory.athlete, memory.category, memory.content, memory.exercise, memory.pk)
         if duplicate:
             raise DuplicateMemoryError(duplicate)
     _remember(coach, memory, new_status)

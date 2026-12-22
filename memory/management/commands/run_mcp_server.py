@@ -22,10 +22,11 @@ the coach did not confirm or clearly state. Never diagnose; record what was repo
 Both memory tools create pending proposals. Never claim immediate activation.
 Use save_memory_on_coach_request only when the coach explicitly asks you to remember something.
 Otherwise, if you notice a fact that clearly meets the rules above, call propose_memory with a reason;
-the coach reviews proposals in the app. If a tool reports a duplicate, do not retry with a rephrasing.
-Set exercise when the fact is about one exercise. If an open entry already covers the same category
-and exercise, your proposal is kept but marked as a possible repeat; mention the existing entry to the
-coach instead of proposing the same problem again in other words.
+the coach reviews proposals in the app. If a tool reports a duplicate, the same entry already exists;
+do not retry with a rephrasing. If a known problem changed (worse, better, other side), do propose it and
+state what changed. Set exercise when the fact is about one exercise. If an open entry reads similarly or
+already covers the same category and exercise, your proposal is kept but marked as a possible repeat; mention
+the existing entry to the coach instead of proposing the same unchanged problem again in other words.
 
 For schedule changes (missed session, different training days), use the upcoming_sessions from
 get_athlete_context and call propose_session_change, or propose_reschedule when several sessions

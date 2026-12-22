@@ -108,7 +108,7 @@ The [fixture](training/ingestion/synthetic.csv) contains eight prescribed sets a
 
 ## Verification
 
-The local run passed **135 Django tests** with **97% Python coverage including branches**, plus **9 JavaScript tests**. Ruff, Django checks and the migration drift check passed. The Python coverage gate is 85%. JavaScript tests use Node.js 24 and its built-in runner. Six additional [local browser regressions](demo/README.md#optional-browser-regressions) passed in Chrome. They cover keyboard focus, consecutive reviews, navigation, chart targets, search and repeated imports.
+The local run passed **139 Django tests** with **97% Python coverage including branches**, plus **9 JavaScript tests**. Ruff, Django checks and the migration drift check passed. The Python coverage gate is 85%. JavaScript tests use Node.js 24 and its built-in runner. Six additional [local browser regressions](demo/README.md#optional-browser-regressions) passed in Chrome. They cover keyboard focus, consecutive reviews, navigation, chart targets, search and repeated imports.
 
 ```sh
 uv run ruff check .

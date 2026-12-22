@@ -16,7 +16,7 @@
 </header>
 <p class="prototype-note">Prototípus – csak kitalált, tesztadatokkal használd.</p>
 <main>
-  {% for message in messages %}<p class="notice{% if message.tags == 'error' %} warning{% endif %}" role="status">{{ message }}</p>{% endfor %}
+  {% for message in messages %}<p class="notice{% if message.tags == 'error' or message.tags == 'warning' %} warning{% endif %}" role="status">{{ message }}</p>{% endfor %}
   {% block content %}{% endblock %}
 </main>
 </body>

@@ -145,8 +145,8 @@ def _write(coach, athlete_id, source, category, content, exercise="", reason="",
     result = {"saved": True, "memory": _memory_dict(memory), "note": "Pending coach approval in the app."}
     if memory.possible_duplicate_of_id:
         result["possible_duplicate_of"] = _memory_dict(memory.possible_duplicate_of)
-        result["note"] = ("Saved as a proposal, marked as a possible repeat of an existing entry on the same "
-            "exercise; tell the coach, who decides in the app.")
+        result["note"] = ("Saved as a proposal, marked as a possible repeat of an existing entry; tell the coach "
+            "what is different, who decides in the app.")
     return result
 
 

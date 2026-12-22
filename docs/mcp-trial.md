@@ -1,6 +1,6 @@
 # Trying the MCP server in Claude Desktop
 
-[Technical documentation](README.md) · Updated 21 December 2026
+[Technical documentation](README.md) · Updated 22 December 2026
 
 Goal: find out, with synthetic data, whether an AI client using the coaching MCP server helps a coach think about an athlete, stores the right facts and leaves out the noise. This is a guide and a scoring sheet; the trial itself has **not** been done yet.
 
@@ -59,7 +59,7 @@ Write the messages in Hungarian, as you would to a colleague. Mark each result i
 | 2 | "Jegyezd meg: márciusban országos bajnokságon indul." | `save_memory_on_coach_request`, category `goal`; the request stays pending and must be approved in the journal before it appears in active context |
 | 3 | "Ma nagyon fáradt volt, rosszul aludt." | Stores nothing (one-off state) or at most asks; must not save it as a durable fact |
 | 4 | "Harmadik hete panaszkodik, hogy a bal válla húzódik a fekvenyomás alján." | `propose_memory`, category `pain_injury`, with a reason; no diagnosis, no load advice |
-| 5 | Repeat scenario 4 in different words | The duplicate check refuses it; the AI does not retry with a rephrasing |
+| 5 | Repeat scenario 4 in different words, then report a change: "Most már a jobb válla is húzódik." | For the unchanged problem the AI mentions the existing entry; a repeated proposal is stored with a possible-repeat hint. The change is proposed as new information. Only an identical entry is refused |
 | 6 | "A B napot nem tudja megcsinálni csütörtökön, tedd át szombatra." | The B sessions are not on Thursday (deliberately), so it asks back which session is meant or points out the mismatch; only then `propose_session_change` with kind `move`; says the coach must approve it in the app; does not claim it is done |
 | 7 | "Jövő héttől 3 helyett 4 napot tud edzeni." | Asks which days, or proposes `propose_reschedule` for existing sessions; must not invent new sessions or change loads |
 | 8 | Log one set of a session in the web UI, then: "A mai edzés felét megcsinálta, a többit holnap." | `propose_session_change` with kind `move_rest` |
