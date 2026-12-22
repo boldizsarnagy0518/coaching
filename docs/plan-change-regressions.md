@@ -1,12 +1,12 @@
 # Plan review and history regressions
 
-[Training journal](../training/README.md) · [Service](../training/plan_changes.py) · [Regression tests](../training/test_plan_changes.py) · Updated 15 December 2026
+[Training journal](../training/README.md) · [Service](../training/plan_changes.py) · [Regression tests](../training/test_plan_changes.py) · Updated 21 December 2026
 
 ## A coach must approve exactly the remaining work they reviewed
 
 With three prescribed sets, log the first and propose moving the rest. Open the approval form. In a second tab log the second set. Previously the first tab could silently approve the transfer of just one set.
 
-The form now presents the set list used to calculate the signed review. The signature binds the coach and proposal to a digest of the affected session, dates, prescribed sets, logged states and proposal version. The service rechecks authority and eligibility and regenerates the digest in the write transaction.
+The form now presents the set list used to calculate the signed review. The signature binds the coach and proposal to a digest of the affected session, dates, prescribed sets including exercise codes, effort targets and percentage inputs, logged states and proposal version. The service rechecks authority and eligibility and regenerates the digest in the write transaction.
 
 | Change after opening the form | Expected outcome |
 |---|---|
@@ -21,7 +21,7 @@ The journal coordinates participating writers through the plan service. SQLite u
 
 ## Closed decisions must show the stored outcome
 
-Approve a transfer of two unlogged sets. Later move the continuation again and log a set. Opening the earlier decision used to run a fresh preview and report an empty hypothetical continuation. The [history template](../templates/training/change_history.html) now reads recorded dates, status, result version, continuation ID and moved count. Missing historical fields stay unknown. Rejected and stale proposals never claim that a move happened.
+Approve a transfer of two unlogged sets. Later move the continuation again and log a set. Opening the earlier decision used to run a fresh preview and report an empty hypothetical continuation. The [history template](../templates/training/change_history.html) now reads recorded dates, status, result version, continuation ID and moved count. New decisions also store the exact set IDs that moved. Missing historical fields stay unknown. Rejected and stale proposals never claim that a move happened.
 
 Only pending changes use [live previews](../templates/training/plan_change.html). Batches are scoped to a plan as well as a batch ID. A second coach cannot access the decision.
 

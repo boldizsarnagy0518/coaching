@@ -4,7 +4,7 @@
 
 SetPrism helps coaches review a week of training, find missing logs and compare planned effort with what athletes reported. Follow a change in performance back to the exact sets behind the chart.
 
-Try the interactive demo with eight weeks of fictional powerlifting data. The spreadsheet workflow is simulated. No account or Google connection is required.
+The interactive demo is a synthetic engineering prototype with eight weeks of fictional powerlifting data. The spreadsheet workflow is simulated. No account or Google connection is required.
 
 [Run locally](#run-setprism-locally) · [Visual walkthrough](docs/visual-review.md) · [Data contract](demo/README.md#spreadsheet-contract) · [Static export](demo/EXPORT.md) · [Technical status](docs/implementation-status.md)
 
@@ -60,7 +60,9 @@ flowchart TD
     R --> Q["Review queue, lift trends and source rows"]
     subgraph Journal["Separate local journal"]
       J["Signed-in coach"] --> S["Django views and services"]
-      M["Optional local MCP tools"] --> S
+      M["Optional MCP proposals and reads"] --> S
+      I["Local block CSV"] --> N["Validate and normalize"]
+      N -->|Explicit import| S
       S --> DB[("SQLite")]
     end
 ```
@@ -94,9 +96,19 @@ Choose a local password interactively. Create the account and seed it once. Open
 
 The journal stores planned work separately from logged performance. Coaches approve schedule changes. The [approval regressions](docs/plan-change-regressions.md) cover two important cases. A changed set list requires renewed review. A closed decision displays the stored outcome even after later edits.
 
+### Inspect a synthetic import
+
+The [local block import](training/ingestion/README.md) validates one athlete's training block. Try it without saving records in the journal environment above.
+
+```powershell
+uv run python manage.py import_block training/ingestion/synthetic.csv
+```
+
+The [fixture](training/ingestion/synthetic.csv) contains eight prescribed sets across three sessions. Five have results, including a zero-rep attempt. An explicit import preserves the source line for each set. Coaches can correct performances with a reason while keeping the original. MCP memory requests always await review. See the [engineering review](docs/engineering-review.md) for the architecture and limits.
+
 ## Verification
 
-The local run passed **113 Django tests** with **97% Python coverage including branches**, plus **9 JavaScript tests**. Ruff, Django checks and the migration drift check passed. The Python coverage gate is 85%. JavaScript tests use Node.js 24 and its built-in runner.
+The local run passed **135 Django tests** with **97% Python coverage including branches**, plus **9 JavaScript tests**. Ruff, Django checks and the migration drift check passed. The Python coverage gate is 85%. JavaScript tests use Node.js 24 and its built-in runner. Six additional [local browser regressions](demo/README.md#optional-browser-regressions) passed in Chrome. They cover keyboard focus, consecutive reviews, navigation, chart targets, search and repeated imports.
 
 ```sh
 uv run ruff check .
@@ -122,5 +134,5 @@ The journal remains a local prototype. Neither interface has been validated as a
 | SetPrism | [Demo and calculations](demo/README.md) · [Static export](demo/EXPORT.md) · [Visual review](docs/visual-review.md) |
 | Journal | [Configuration and login](coaching/README.md) · [Plans and logging](training/README.md) · [Migrations](training/migrations/README.md) · [Synthetic seed commands](training/management/README.md) |
 | Interface | [Hungarian templates](templates/README.md) · [Journal styling](static/README.md) |
-| Data | [Journal CSV transfer](docs/data-transfer/README.md) · [Athlete memory and MCP](memory/README.md) |
-| Maintenance | [Operations and backups](ops/README.md) · [Automated checks](.github/workflows/README.md) · [Documentation conventions](docs/README.md) · [Implementation status](docs/implementation-status.md) |
+| Data | [Local block import](training/ingestion/README.md) · [Journal CSV transfer](docs/data-transfer/README.md) · [Athlete memory and MCP](memory/README.md) |
+| Maintenance | [Engineering review](docs/engineering-review.md) · [Operations and backups](ops/README.md) · [Automated checks](.github/workflows/README.md) · [Documentation conventions](docs/README.md) · [Implementation status](docs/implementation-status.md) |

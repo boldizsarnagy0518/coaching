@@ -1,6 +1,6 @@
 # Automated checks
 
-[Project overview](../../README.md) · Updated 18 December 2026
+[Project overview](../../README.md) · Updated 21 December 2026
 
 ## Responsibility
 
@@ -10,7 +10,7 @@ The [tests.yml](tests.yml) GitHub Actions workflow checks the project on push an
 
 The Ubuntu job uses Python 3.12, uv 0.8.14 and Node.js 24. It installs the locked Python dependencies, runs Ruff, checks Django and migration drift, then runs the full Django suite and a coverage report. The minimum combined Python coverage is 85% with branch measurement enabled. Node’s built-in test runner checks the demo calculations and chart output without installing npm dependencies.
 
-The local suite passed 113 Django tests with 97% coverage and 9 JavaScript tests. Check the [Actions page](https://github.com/boldizsarnagy0518/coaching/actions/workflows/tests.yml) for the result on a particular revision. Only read access to repository contents is requested. There is no deployment step in Actions.
+See the [local verification results](../../docs/implementation-status.md). Check the [Actions page](https://github.com/boldizsarnagy0518/coaching/actions/workflows/tests.yml) for the result on a particular revision. Only read access to repository contents is requested. There is no deployment step in Actions.
 
 **Outside this workflow** — automated browser tests, tests on PostgreSQL and on multiple Python versions, load testing, automatic deployment.
 

@@ -1,6 +1,6 @@
 # Technical documentation
 
-[Project overview](../README.md) · Updated 19 December 2026
+[Project overview](../README.md) · Updated 21 December 2026
 
 ## Responsibility
 
@@ -10,6 +10,8 @@ Keep implementation details and verification evidence close to the code. Keep pr
 
 | Document | Scope |
 |---|---|
+| [Engineering review](engineering-review.md) | Verified findings, fixes, design boundaries and deferred decisions |
+| [Local block import](../training/ingestion/README.md) | Reproducible CSV validation and synthetic application |
 | [Implementation status](implementation-status.md) | Working components and open technical questions |
 | [SetPrism](../demo/README.md) | Spreadsheet contract, rules and module structure |
 | [Visual review](visual-review.md) | Synthetic screenshots, design decisions and browser checks |
