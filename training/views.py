@@ -4,7 +4,8 @@ import uuid
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError
-from django.db.models import Count, Q
+from django.db.models import Count, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -12,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from coaching.observability import log_event
+from memory.models import AthleteMemory, MemoryStatus
 
 from . import plan_changes
 from .forms import (
@@ -21,6 +23,7 @@ from .forms import (
     PlannedSetForm,
     RescheduleForm,
     SessionForm,
+    SetCorrectionForm,
     SetLogForm,
     TransferPreviewForm,
 )
@@ -49,8 +52,8 @@ def export_csv(request, pk):
     writer.writerow(["plan", "session", "scheduled_date", "exercise", "planned_reps", "planned_weight_kg",
         "actual_reps", "actual_weight_kg", "rpe", "recorded_at"])
     items = PlannedSet.objects.filter(session__plan__athlete=athlete).select_related("session__plan", "performance").order_by("session__scheduled_date", "session_id", "pk")
-    for item in items.iterator():
-        log = getattr(item, "performance", None)
+    for item in items.prefetch_related("performance__corrections").iterator(chunk_size=250):
+        log = item.performance.effective if hasattr(item, "performance") else None
         writer.writerow([safe_cell(value) for value in [item.session.plan.title, item.session.title,
             item.session.scheduled_date.isoformat(), item.exercise, item.reps, item.weight_kg,
             log.reps if log else None, log.weight_kg if log else None, log.rpe if log else None,
@@ -91,15 +94,19 @@ def dashboard(request):
     return render(request, "training/dashboard.html", {"athletes": athletes, "attention_total": attention_total})
 
 
+def _related_count(rows, parent):
+    """Count one independent relation without joining it to other one-to-many paths."""
+    grouped = rows.filter(**{parent: OuterRef("pk")}).order_by().values(parent).annotate(n=Count("pk"))
+    return Coalesce(Subquery(grouped.values("n")), 0)
+
+
 def _with_counts(athletes):
-    """Plan, memory and pending-change counts; distinct=True because the joins multiply rows."""
     pending = Q(plans__changes__status=ChangeStatus.PROPOSED)
     return athletes.annotate(
         plan_count=Count("plans", distinct=True),
-        active_memory_count=Count("memories", filter=Q(memories__status="active"), distinct=True),
-        proposed_memory_count=Count("memories", filter=Q(memories__status="proposed"), distinct=True),
-        pending_single_count=Count("plans__changes", filter=pending & Q(plans__changes__batch__isnull=True),
-            distinct=True),
+        active_memory_count=_related_count(AthleteMemory.objects.filter(status=MemoryStatus.ACTIVE), "athlete_id"),
+        proposed_memory_count=_related_count(AthleteMemory.objects.filter(status=MemoryStatus.PROPOSED), "athlete_id"),
+        pending_single_count=Count("plans__changes", filter=pending & Q(plans__changes__batch__isnull=True)),
         pending_batch_count=Count("plans__changes__batch", filter=pending, distinct=True),
     )
 
@@ -127,8 +134,8 @@ def athlete_create(request):
 def athlete_detail(request, pk):
     athlete = get_object_or_404(_with_counts(Athlete.objects.all()), pk=pk, coach=request.user)
     pending = Q(changes__status=ChangeStatus.PROPOSED)
-    plans = list(athlete.plans.annotate(session_count=Count("sessions", distinct=True),
-        pending_singles=Count("changes", filter=pending & Q(changes__batch__isnull=True), distinct=True),
+    plans = list(athlete.plans.annotate(session_count=_related_count(TrainingSession.objects.all(), "plan_id"),
+        pending_singles=Count("changes", filter=pending & Q(changes__batch__isnull=True)),
         pending_batches=Count("changes__batch", filter=pending, distinct=True)).order_by("-created_at", "-pk"))
     for plan in plans:
         plan.pending_count = plan.pending_singles + plan.pending_batches
@@ -138,8 +145,16 @@ def athlete_detail(request, pk):
 @login_required
 def plan_create(request, pk):
     athlete = get_object_or_404(Athlete, pk=pk, coach=request.user)
-    return save_form(request, PlanForm, f"Új terv · {athlete.name}", {"athlete": athlete}, "plan",
-        back=(reverse("athlete", args=[athlete.pk]), athlete.name))
+    form = PlanForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            plan = plan_changes.create_plan(request.user, athlete, **form.cleaned_data)
+        except plan_changes.PlanChangeError as exc:
+            form.add_error("block_code", str(exc))
+        else:
+            return redirect("plan", pk=plan.pk)
+    return render(request, "training/form.html", {"form": form, "title": f"Új terv · {athlete.name}",
+        "back_url": reverse("athlete", args=[athlete.pk]), "back_label": athlete.name})
 
 
 @login_required
@@ -193,7 +208,7 @@ def session_create(request, pk):
 @login_required
 def session_detail(request, pk):
     session = get_object_or_404(TrainingSession.objects.select_related("plan__athlete"), pk=pk, plan__athlete__coach=request.user)
-    sets = list(session.sets.select_related("performance"))
+    sets = list(session.sets.select_related("performance", "source_row").prefetch_related("performance__corrections"))
     completed = sum(hasattr(item, "performance") for item in sets)
     planned = session.status == SessionStatus.PLANNED
     return render(request, "training/session.html", {"session": session, "sets": sets, "completed": completed,
@@ -219,6 +234,26 @@ def set_create(request, pk):
 
 
 @login_required
+def correct_set(request, pk):
+    item = get_object_or_404(PlannedSet.objects.select_related("session", "performance"), pk=pk,
+        session__plan__athlete__coach=request.user, performance__isnull=False)
+    current = item.performance.effective
+    form = SetCorrectionForm(request.POST if request.method == "POST" else None,
+        initial={"expected_revision": current.revision, "reps": current.reps, "weight_kg": current.weight_kg,
+            "rpe": current.rpe, "notes": current.notes})
+    if request.method == "POST" and form.is_valid():
+        try:
+            plan_changes.correct_set(request.user, item, **form.cleaned_data)
+        except plan_changes.PlanChangeError as exc:
+            return conflict(request, str(exc), item.session_id)
+        messages.success(request, "Javítás mentve. Az eredeti teljesítés az előzményekben maradt.")
+        return redirect("session", pk=item.session_id)
+    return render(request, "training/form.html", {"form": form, "title": f"Teljesítés javítása · {item.exercise}",
+        "intro": f"{item.session.title} · Előírás {item.weight_kg} kg × {item.reps}. Az előírás nem változik.",
+        "back_url": reverse("session", args=[item.session_id]), "back_label": "Vissza az edzéshez"})
+
+
+@login_required
 def log_set(request, pk):
     item = get_object_or_404(PlannedSet.objects.select_related("session"), pk=pk, session__plan__athlete__coach=request.user)
     if item.session.status == SessionStatus.SKIPPED:
@@ -235,7 +270,7 @@ def log_set(request, pk):
             return conflict(request, str(exc), item.session_id)
         except IntegrityError:
             existing = SetLog.objects.filter(planned_set=item).first()
-            if not existing or any(getattr(existing, key) != data[key] for key in ["submission_id", "reps", "weight_kg", "rpe"]):
+            if not existing or any(getattr(existing, key) != data[key] for key in ["submission_id", "reps", "weight_kg", "rpe", "notes"]):
                 log_event("set_log.conflict", set=item.pk)
                 return conflict(request, "Ez a sorozat vagy beküldés már mentve van. A korábbi adatot nem írtuk felül.",
                     item.session_id)

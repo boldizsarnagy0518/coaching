@@ -1,6 +1,6 @@
 # Athletes, plans and training log
 
-[Project overview](../README.md) · Updated: 13 December 2026
+[Project overview](../README.md) · Updated 21 December 2026
 
 ## Responsibility
 
@@ -11,20 +11,28 @@ The athlete → plan → session → prescribed set → actual performance workf
 | Sub-part | Works | Still missing |
 |---|---|---|
 | Athlete | Name, assignment to a coach, own list | Detailed profile, athlete login |
-| Plan and session | Plan title, session name, scheduled date, session status (planned/skipped), plan version number | Adding or removing sessions as part of a change |
+| Plan and session | Plan title, optional athlete-scoped block code, session name, scheduled date, session status (planned/skipped), plan version number | Adding or removing sessions as part of a change |
 | Plan changes | Move or skip one unlogged session; move the unlogged sets of a partial session to a new continuation session; reschedule several unlogged sessions as one batch (e.g. 3 → 4 training days). Proposal → before/after view → approve or reject; a batch is approved or rejected as a whole and creates one version; a proposal whose own session was changed meanwhile is refused as stale | Load, volume and exercise changes; automatic suggestions of a new weekly pattern |
-| Prescribed set | Free-text exercise variant, reps, kg | Exercise catalogue, swaps and target RPE |
-| Actual performance | Reps, kg, optional RPE, recording time | Later correction, separate actual session time |
-| Submission | An identical repeated request does not duplicate; conflicts return a 409 page with a link back to the session; every outcome is logged as an event | Log correction workflow |
+| Prescribed set | Exercise label, optional code, kg, reps, target RPE, RIR and explicit percentage basis | Editable exercise catalogue and swaps |
+| Actual performance | Reps, kg, optional RPE and notes, original submission and dated corrections | Actual session start time |
+| Submission | An identical repeated request does not duplicate; conflicts return a 409 page with a link back to the session; every outcome is logged as an event | Multiple attempts per prescription |
 | Access | Every app view filters by the logged-in coach | Shared coaching, athlete role |
-| CSV transfer | Export and read-only CSV / Google Sheets preview | Column mapping and approved import, see [data transfer](../docs/data-transfer/README.md) |
+| CSV transfer | Export, read-only CSV / Google Sheets preview and [one local import format](ingestion/README.md) | Arbitrary layouts and sync, see [data transfer](../docs/data-transfer/README.md) |
 | Athlete page | Link to the athlete memory with active and pending counts | The memory itself lives in the [memory module](../memory/README.md) |
 
 Main files: [models.py](models.py) data, [forms.py](forms.py) input, [views.py](views.py) workflow and permissions, [urls.py](urls.py) routes, [transfers.py](transfers.py) CSV reading and restricted download, [plan_changes.py](plan_changes.py) change rules and versioning, [tests.py](tests.py), [test_transfers.py](test_transfers.py) and [test_plan_changes.py](test_plan_changes.py) checks.
 
+## Prescriptions and observations
+
+The free-text exercise label stays visible. New manual entries map exact recognized aliases through [prescriptions.py](prescriptions.py). Other labels are valid with a blank identity. Historical names are never guessed. The [importer](ingestion/README.md) requires a recognized code. The optional block code identifies one plan within one athlete. Blank codes remain unrestricted.
+
+Each set retains the prescribed kg. Optional percentage, reference type (1RM or training max) and reference kg form a single snapshot. Decimal arithmetic rounds half-up to 0.01 kg and rejects conflicting weights. The reference does not change with later performances. Target RPE and RIR are independently optional. No conversion, automatic loading or plate rounding is assumed.
+
+**Naplózás** saves one original performance and optional observation. **Javítás** appends a full replacement with the reason, coach, time and next revision number. The session table shows the latest values with the original and corrections under **Teljesítési előzmények**. A stale correction or a no-op returns HTTP 409. An identical retry of the original request remains idempotent even after correction. The UI, CSV and MCP read the same effective values. Notes and reasons stay out of CSV and MCP.
+
 ## December reliability changes
 
-Closed changes use the dates, status, result version, continuation ID and moved count recorded with each decision. They never project current sessions through the pending preview. Unavailable history stays unknown.
+Closed changes use the dates, status, result version, continuation ID, moved count and, for new transfers, exact set IDs recorded with each decision. They never project current sessions through the pending preview. Unavailable history stays unknown.
 
 A remaining-set review now displays each prescription and whether it moves. The service signs a digest of those exact IDs, values and logging states bound to the proposal and coach. Submit the proof returned by `remaining_review` with `approve`. Missing or changed evidence requires a fresh review while still eligible. An ineligible session closes as stale. Other sessions can still change. Plan-first transactions recheck set creation and logging alongside approvals, and an unexpected transfer count rolls back the operation. See the [regression notes](../docs/plan-change-regressions.md).
 
@@ -34,16 +42,18 @@ A remaining-set review now displays each prescription and whether it moves. The 
 
 `TrainingPlan → PlanChange → TrainingSession` (each change records the plan version it was based on, the old and new date or status, and the version it produced; batch items share a `batch` id; a remaining-sets move records the continuation session and the number of moved sets)
 
-At most one performance record can belong to a prescribed set. Prescribed and actual values are kept in separate fields and separate records. Creating a log entry does not modify the prescription. Plan history is kept as an event log of approved changes (with before/after values), not as full snapshots of every plan version; prescribed sets themselves are not versioned yet.
+`SetLog → SetCorrection` keeps one original and zero or more numbered revisions. `TrainingPlan → TrainingImport → ImportedSet → PlannedSet` preserves the first source even after a transfer.
+
+At most one original performance can belong to a prescribed set. Prescribed and actual values are kept in separate fields and separate records. Creating a log entry does not modify the prescription. Plan history is kept as an event log of approved changes (with before/after values), not as full snapshots of every plan version; prescribed sets themselves are not versioned yet.
 
 ## Decisions and reasoning
 
 | Decision | Why? | Consequence / limit |
 |---|---|---|
 | Separate prescription and performance | What the coach asked for and what happened remain comparable | Plan adjustment will need a link to plan versions |
-| One log record per set | A clear first logging model with a uniqueness constraint enforced by the database | Extra attempts and corrections cannot yet be handled as separate events |
+| One log record per set | A clear first logging model with a uniqueness constraint enforced by the database | Corrections refer to the first submission. Extra attempts need separate prescriptions |
 | Unique submission UUID | A network retry must not create a new performance record | Repeating the same UUID with the same data is accepted; different content is a conflict |
-| Database transaction and uniqueness constraint | Duplication is prevented not only by the UI | Load testing of concurrent requests is still missing |
+| Database transaction and uniqueness constraint | Duplication is prevented not only by the UI | Synthetic SQLite checks cover concurrent journal writers. Hosted workloads remain untested |
 | Server-side coach filtering | An athlete ID sent by the client is not a permission | Every new read/write view needs the same filter |
 | Actual reps may be zero, RPE optional | Failed sets and missing estimates can also be recorded | A logged set is not necessarily a successful set |
 | Weight as decimal kg | Prescription and performance are exactly comparable | No pounds or unit conversion |
@@ -63,13 +73,7 @@ The ranges 1–100 target reps, 0–100 actual reps and 1–10 RPE are **input l
 
 ## Verification
 
-Run `uv run python manage.py test training` from the project root. The module's three test files contain 64 tests in total:
-
-- [tests.py](tests.py), 16 tests: the `--weeks` demo option, the full creation path, blocking another coach's access, resubmission, conflicts, invalid values, optional RPE, partial logging, CSRF, HTML escaping, repeatable demo data with ASCII-only output, and the demo coach command.
-- [test_transfers.py](test_transfers.py), 12 tests: CSV export and preview, URL and redirect restrictions, access control, and that the preview page shows no error on first load.
-- [test_plan_changes.py](test_plan_changes.py), 36 tests, including approval drift, rollback, scoped historical outcomes, replay, permissions and fresh review. Other cases include a session only once per batch, a date for every AI reschedule move, form back links and no new sets on a skipped session, per-session staleness (other sessions changing keeps a proposal valid, its own session changing makes it stale, batches), list ordering after changes (annotated querysets ignore Meta.ordering), dashboard and athlete-page counts that treat a batch as one item, remaining-sets moves (result, rules, staleness, session-page button), batches (one version, all-or-nothing staleness, rules, reject, view and plan listing, AI tool), the change form's link back to the session, move and skip with versioning, stale proposals, logged sessions, input rules, same-day conflict in the preview, the full view flow, access isolation and the AI proposal tool.
-
-All 64 training tests passed locally. The [project checks](../.github/workflows/README.md) cover the full suite.
+Run `uv run python manage.py test training`. The [journal](tests.py), [transfer](test_transfers.py) and [approval](test_plan_changes.py) tests cover existing flows. The [integrity](test_integrity.py), [performance](test_performance.py), [ingestion](test_ingestion.py) and [historical migration](test_migrations.py) tests cover the engineering changes. See [current results](../docs/implementation-status.md).
 
 ## Next step
 

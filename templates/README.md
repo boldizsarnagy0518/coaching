@@ -1,6 +1,6 @@
 # User interface and forms
 
-[Project overview](../README.md) · Updated: 13 December 2026
+[Project overview](../README.md) · Updated 21 December 2026
 
 This module serves the Hungarian journal. Its review and history pages share the same access checks.
 
@@ -19,14 +19,14 @@ The HTML screens served by Django. Input validation and data isolation are the b
 | [training/dashboard.html](training/dashboard.html) | Athlete list with plan and memory counts and red tags for pending changes and memory proposals; total items waiting in the header |
 | [training/athlete.html](training/athlete.html) | One athlete: memory button, plan list with session count, version and pending changes, CSV links |
 | [training/plan.html](training/plan.html) | Dated session list with logged/total or status tags, version number, reschedule button, pending changes (a batch listed once), change history |
-| [training/session.html](training/session.html) | Table of prescribed vs actual sets (kg × reps, RPE) with a log button per row, logged count, move/skip buttons or the remaining-sets button for a partial session, skipped notice |
+| [training/session.html](training/session.html) | [Targets](training/targets.html), current results, source rows, notes and [correction history](training/performance.html) alongside session actions |
 | [training/change_history.html](training/change_history.html) | Read-only closed decisions from stored outcomes, with no pending controls or simulated continuations |
 | [training/plan_change.html](training/plan_change.html) | Pending review with a signed set list for partial moves and a before/after table with notes (kept/moved sets, new continuation session), same-day conflict, approve/reject |
 | [training/form.html](training/form.html) | Shared data entry form; views can set the back link, an intro line and the submit label (also used for the reschedule form, one date per session) |
 | [training/transfer.html](training/transfer.html) | CSV / Google Sheets structural preview |
-| [memory/athlete_memory.html](memory/athlete_memory.html) | Athlete memory: pending AI proposals, active entries by category, new entry form, resolved history |
+| [memory/athlete_memory.html](memory/athlete_memory.html) | Athlete memory: pending AI proposals, active entries by category, new entry form, revision checks and [previous wording](memory/revisions.html) |
 
-**Not done:** athlete self-service UI, drag-and-drop weekly planner, later correction of logs, offline drafts. "Partially completed" is derived from the number of log records; it is not a separate session status model.
+**Not done:** athlete self-service UI, drag-and-drop weekly planner, offline drafts. "Partially completed" is derived from the number of log records; it is not a separate session status model.
 
 ## Decisions and reasoning
 
@@ -42,7 +42,7 @@ The HTML screens served by Django. Input validation and data isolation are the b
 
 ## Verification
 
-The [functional tests](../training/tests.py) and the [memory tests](../memory/tests.py) check responses, the displayed saved state, partial logging and HTML escaping. Browser checks on the demo database: the main flows at 375 px (17 October 2026), and after the redesign the dashboard, plan, session table, memory page and change preview at 375 px light/dark and 1280 px. A real-device and accessibility audit has not been done.
+[Correction tests](../training/test_performance.py) exercise the forms, history and conflicts. The [functional tests](../training/tests.py) and the [memory tests](../memory/tests.py) check responses, the displayed saved state, partial logging and HTML escaping. Browser checks on the demo database: the main flows at 375 px (17 October 2026), and after the redesign the dashboard, plan, session table, memory page and change preview at 375 px light/dark and 1280 px. A real-device and accessibility audit has not been done.
 
 ## Next step
 

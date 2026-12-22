@@ -182,6 +182,11 @@ a.row:hover { background: var(--surface); }
 .sets td { padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--line); vertical-align: middle; }
 .sets td.num, .sets th.num { text-align: right; white-space: nowrap; }
 .sets .actual { font-weight: 700; }
+.set-targets span + span::before { content: " · "; }
+.sets .set-targets { display: block; white-space: normal; font-size: 13px; }
+.sets .set-label, .sets td[colspan], .memory-item { overflow-wrap: anywhere; }
+.sets details, .memory-item details { margin: var(--space-2) 0; }
+.sets .compact-effort { display: none; }
 .sets .button { min-height: 40px; }
 
 /* Generic tables (change preview, CSV preview) */
@@ -234,6 +239,9 @@ summary { cursor: pointer; font-weight: 600; }
   .row.dated .row-date { grid-column: 1 / -1; }
   .hide-small { display: none; }
   .sets th, .sets td { padding-left: var(--space-1); padding-right: var(--space-1); }
+  .sets .set-targets { max-width: 7em; margin-left: auto; }
+  .sets .compact-effort { display: block; font-size: 13px; font-weight: 400; }
+  .sets .tag.done { display: table; margin-bottom: var(--space-1); }
   .sets .button.small { min-height: 36px; padding: 0 var(--space-2); font-size: 14px; }
   .page-head .actions { width: 100%; }
 }

@@ -13,7 +13,7 @@
 <p class="muted">Csak a megjelölt edzések dátuma, állapota vagy hátralévő sorozatai változnak. A naplózott teljesítések nem módosulnak.{% if change.batch %} Az átütemezés egyben fogadható el vagy utasítható el.{% endif %}</p>
 {% if reviewed_sets %}
 <h2>Érintett sorozatok</h2>
-<ol>{% for s in reviewed_sets %}<li>{{ s.exercise }} · {{ s.weight_kg }} kg × {{ s.reps }} —
+<ol>{% for s in reviewed_sets %}<li>{{ s.exercise }} · {{ s.weight_kg }} kg × {{ s.reps }} <span class="set-targets">{% include "training/targets.html" with item=s %}</span> —
 <strong>{% if s.logged %}marad{% else %}átkerül{% endif %}</strong></li>{% endfor %}</ol>
 {% endif %}
 {% if change.status == 'proposed' %}<div class="actions">

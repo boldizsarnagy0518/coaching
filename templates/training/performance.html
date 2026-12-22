@@ -1,0 +1,1 @@
+{{ log.recorded_at|date:'Y. m. d. H:i' }} · {{ log.weight_kg|floatformat:"-2" }} kg × {{ log.reps }} · RPE {{ log.rpe|default_if_none:'–' }}{% if log.notes %} · {{ log.notes }}{% endif %}

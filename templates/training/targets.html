@@ -1,0 +1,1 @@
+{% if item.target_rpe != None %}<span>RPE {{ item.target_rpe|floatformat:"-1" }}</span>{% endif %}{% if item.target_rir != None %}<span>RIR {{ item.target_rir|floatformat:"-1" }}</span>{% endif %}{% if item.percent %}<span>{{ item.percent|floatformat:"-2" }}% ({{ item.reference_kind|upper }} {{ item.reference_kg|floatformat:"-2" }} kg)</span>{% endif %}

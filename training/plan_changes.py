@@ -16,23 +16,30 @@ import uuid
 from dataclasses import dataclass, field
 
 from django.core import signing
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
 from coaching.observability import log_event
 
+from .ingestion import csv_v1
 from .models import (
+    Athlete,
     ChangeKind,
     ChangeSource,
     ChangeStatus,
+    ImportedSet,
     PlanChange,
     PlannedSet,
     SessionStatus,
+    SetCorrection,
     SetLog,
+    TrainingImport,
     TrainingPlan,
     TrainingSession,
 )
+from .prescriptions import exercise_code
 
 MAX_PENDING_CHANGES = 10
 MAX_BATCH_SIZE = 20
@@ -66,7 +73,8 @@ def remaining_review(coach, change):
     state = [
         change.plan_id, change.base_version, change.kind, change.old_date, change.new_date,
         session.pk, session.scheduled_date, session.status,
-        [(s.pk, s.exercise, s.reps, s.weight_kg, s.logged) for s in sets],
+        [(s.pk, s.exercise, s.exercise_code, s.reps, s.weight_kg, s.target_rpe, s.target_rir,
+            s.percent, s.reference_kind, s.reference_kg, s.logged) for s in sets],
     ]
     digest = hashlib.sha256(json.dumps(state, default=str).encode()).hexdigest()
     proof = signing.dumps([coach.pk, change.pk, digest], salt="training.move_rest")
@@ -93,9 +101,39 @@ def _writable_session(coach, session):
     return current
 
 
+def _owned_athlete(coach, athlete):
+    current = Athlete.objects.select_for_update().get(pk=athlete.pk)
+    if current.coach_id != coach.pk:
+        raise PermissionError("Athlete does not belong to this coach.")
+    return current
+
+
+@transaction.atomic
+def create_plan(coach, athlete, *, title, block_code=""):
+    athlete = _owned_athlete(coach, athlete)
+    block_code = block_code.strip()
+    if block_code and athlete.plans.filter(block_code=block_code).exists():
+        raise PlanChangeError("Ez a blokkazonosító már szerepel a sportoló tervei között.")
+    plan = TrainingPlan(athlete=athlete, title=title, block_code=block_code)
+    plan.full_clean()
+    plan.save(force_insert=True)
+    log_event("plan.created", plan=plan.pk, athlete=athlete.pk)
+    return plan
+
+
+def _validate_set(record):
+    try:
+        # Keep duplicate submission handling at the unique database boundary.
+        record.full_clean(validate_unique=False, validate_constraints=False)
+    except ValidationError as exc:
+        raise PlanChangeError("A sorozat adatai érvénytelenek.") from exc
+
+
 @transaction.atomic
 def add_set(coach, session, item):
     item.session = _writable_session(coach, session)
+    item.exercise_code = exercise_code(item.exercise)
+    _validate_set(item)
     item.save(force_insert=True)
     log_event("planned_set.created", session=session.pk, set=item.pk)
 
@@ -105,7 +143,29 @@ def record_set(coach, item, data, expected_session):
     session = _writable_session(coach, item.session)
     if str(session.pk) != str(expected_session) or not PlannedSet.objects.filter(pk=item.pk, session=session).exists():
         raise PlanChangeError("A sorozat másik edzéshez került. Nyisd meg újra a naplózáshoz.")
-    SetLog.objects.create(planned_set=item, **data)
+    original = SetLog(planned_set=item, **data)
+    _validate_set(original)
+    original.save(force_insert=True)
+
+
+@transaction.atomic
+def correct_set(coach, item, *, expected_revision, reason, reps, weight_kg, rpe, notes):
+    """Append a complete snapshot while holding the same plan lock as first submission."""
+    session = _writable_session(coach, item.session)
+    original = SetLog.objects.select_for_update().filter(planned_set_id=item.pk, planned_set__session=session).first()
+    if original is None:
+        raise PlanChangeError("Hiányzik az eredeti teljesítés.")
+    current = original.effective
+    if current.revision != expected_revision:
+        raise PlanChangeError("A teljesítést közben javították. Nyisd meg újra a sorozatot.")
+    correction = SetCorrection(original=original, coach=coach, revision=current.revision + 1,
+        reason=reason.strip(), reps=reps, weight_kg=weight_kg, rpe=rpe, notes=notes.strip())
+    _validate_set(correction)
+    if all(getattr(correction, key) == getattr(current, key) for key in ("reps", "weight_kg", "rpe", "notes")):
+        raise PlanChangeError("A teljesítés nem változott.")
+    correction.save(force_insert=True)
+    log_event("set_log.corrected", set=item.pk, revision=correction.revision, coach=coach.pk)
+    return correction
 
 
 @dataclass(frozen=True)
@@ -144,9 +204,16 @@ def _pending_groups(plan):
     return pending.filter(batch__isnull=True).count() + pending.exclude(batch__isnull=True).values("batch").distinct().count()
 
 
-def _validate_item(plan, session, kind, new_date):
-    if session.plan_id != plan.pk:
-        raise PlanChangeError("Az edzés nem ehhez a tervhez tartozik.")
+def _current_moves(plan, moves):
+    # Resolve before filtering unchanged dates. Cached callers may have an older schedule.
+    current = plan.sessions.in_bulk([session.pk for session, _ in moves])
+    try:
+        return [(current[session.pk], day) for session, day in moves]
+    except KeyError as exc:
+        raise PlanChangeError("Az edzés nem ehhez a tervhez tartozik.") from exc
+
+
+def _validate_item(session, kind, new_date):
     if kind not in ChangeKind.values:
         raise PlanChangeError("Ismeretlen módosítástípus.")
     _check_session(session, kind)
@@ -162,6 +229,8 @@ def _validate_item(plan, session, kind, new_date):
 def _validate_common(plan, coach, reason, source, sessions):
     if plan.athlete.coach_id != coach.pk:
         raise PermissionError("Session does not belong to this coach.")
+    if source not in ChangeSource.values:
+        raise PlanChangeError("Ismeretlen forrás.")
     reason = " ".join(reason.split())
     if source == ChangeSource.AI and len(reason) < MIN_AI_REASON:
         raise PlanChangeError("AI-javaslathoz indoklás kell.")
@@ -176,7 +245,8 @@ def _validate_common(plan, coach, reason, source, sessions):
 def propose(coach, session, kind, new_date=None, reason="", source=ChangeSource.COACH):
     plan = TrainingPlan.objects.select_for_update().get(pk=session.plan_id)
     reason = _validate_common(plan, coach, reason, source, [session])
-    new_date = _validate_item(plan, session, kind, new_date)
+    [(session, new_date)] = _current_moves(plan, [(session, new_date)])
+    new_date = _validate_item(session, kind, new_date)
     change = PlanChange.objects.create(plan=plan, session=session, kind=kind, new_date=new_date,
         old_date=session.scheduled_date, base_version=plan.version, reason=reason, source=source, created_by=coach)
     log_event("plan_change.proposed", change=change.pk, plan=plan.pk, session=session.pk, kind=kind, source=source,
@@ -191,7 +261,9 @@ def propose_batch(coach, plan, moves, reason="", source=ChangeSource.COACH):
     Unchanged dates are ignored. Returns the created changes (all sharing one batch id).
     """
     plan = TrainingPlan.objects.select_for_update().get(pk=plan.pk)
-    moves = [(session, new_date) for session, new_date in moves if new_date and new_date != session.scheduled_date]
+    if plan.athlete.coach_id != coach.pk:
+        raise PermissionError("Session does not belong to this coach.")
+    moves = [(session, day) for session, day in _current_moves(plan, list(moves)) if day and day != session.scheduled_date]
     if not moves:
         raise PlanChangeError("Egyetlen dátum sem változott.")
     if len({session.pk for session, _ in moves}) != len(moves):
@@ -202,7 +274,7 @@ def propose_batch(coach, plan, moves, reason="", source=ChangeSource.COACH):
     batch = uuid.uuid4()
     changes = []
     for session, new_date in moves:
-        _validate_item(plan, session, ChangeKind.MOVE, new_date)
+        _validate_item(session, ChangeKind.MOVE, new_date)
         changes.append(PlanChange.objects.create(plan=plan, session=session, kind=ChangeKind.MOVE, new_date=new_date,
             old_date=session.scheduled_date, base_version=plan.version, reason=reason, source=source,
             created_by=coach, batch=batch))
@@ -304,7 +376,10 @@ def _apply(coach, change, proof):
     else:
         try:
             for item in items:
-                _check_session(TrainingSession.objects.get(pk=item.session_id), item.kind)
+                current = plan.sessions.filter(pk=item.session_id).first()
+                if current is None or current.scheduled_date != item.old_date:
+                    raise PlanChangeError("A kiinduló edzés megváltozott.")
+                _check_session(current, item.kind)
         except PlanChangeError as exc:
             error = f"{exc} A javaslat elavult."
     if error:
@@ -335,7 +410,7 @@ def _apply(coach, change, proof):
             moved = session.sets.filter(pk__in=remaining.moving, performance__isnull=True).update(session=continuation)
             if moved != len(remaining.moving):
                 raise ReviewRequired("A sorozatok megváltoztak. Ellenőrizd újra az áthelyezést.")
-            extra = {"created_session": continuation, "moved_sets": moved}
+            extra = {"created_session": continuation, "moved_sets": moved, "moved_set_ids": remaining.moving}
         _close([item], coach, ChangeStatus.APPROVED, result_version=plan.version, **extra)
     log_event("plan_change.approved", change=change.pk, plan=plan.pk, size=len(items), version=plan.version)
     return None
@@ -350,3 +425,49 @@ def reject(coach, change):
     _close(items, coach, ChangeStatus.REJECTED)
     log_event("plan_change.rejected", change=change.pk, plan=change.plan_id, size=len(items))
     return change
+
+
+def import_block(coach, athlete, raw):
+    """Validate outside the write transaction. Never accept partially validated records."""
+    report = csv_v1.validate(raw)
+    if report.errors:
+        raise PlanChangeError("\n".join(report.errors))
+    return _insert_block(coach, athlete, report, report.digest)
+
+
+@transaction.atomic
+def _insert_block(coach, athlete, report, digest):
+    athlete = _owned_athlete(coach, athlete)
+    block = report.rows[0].block
+    existing = athlete.plans.filter(block_code=block).select_related("source_import").first()
+    if existing:
+        source = getattr(existing, "source_import", None)
+        if source and source.normalized_digest == digest:
+            log_event("training_import.replayed", source=source.pk, plan=existing.pk)
+            return source, False
+        raise PlanChangeError("A blokkazonosító már foglalt. A meglévő adatokat nem írtuk felül.")
+
+    plan = TrainingPlan.objects.create(athlete=athlete, title=block, block_code=block)
+    source = TrainingImport.objects.create(plan=plan, coach=coach, format_version=csv_v1.VERSION,
+        raw_digest=report.raw_digest, normalized_digest=digest)
+    # All rows belong to a brand-new plan. No existing session or submission can be re-used.
+    days = {row.session: row.day for row in report.rows}
+    sessions = TrainingSession.objects.bulk_create([
+        TrainingSession(plan=plan, title=key, scheduled_date=day) for key, day in days.items()])
+    by_key = {session.title: session for session in sessions}
+    items = PlannedSet.objects.bulk_create([
+        PlannedSet(session=by_key[row.session], exercise=row.exercise, exercise_code=row.code,
+            reps=row.planned_reps, weight_kg=row.planned_kg, target_rpe=row.target_rpe, target_rir=row.target_rir,
+            percent=row.percent, reference_kind=row.reference, reference_kg=row.reference_kg)
+        for row in report.rows])
+    provenance, logs = [], []
+    for row, item in zip(report.rows, items, strict=True):
+        provenance.append(ImportedSet(source=source, item=item, line=row.line, session_key=row.session, set_no=row.set_no))
+        if row.actual_reps is not None:
+            logs.append(SetLog(planned_set=item, reps=row.actual_reps, weight_kg=row.actual_kg,
+                rpe=row.actual_rpe, notes=row.notes))
+    ImportedSet.objects.bulk_create(provenance)
+    SetLog.objects.bulk_create(logs)
+    log_event("training_import.created", source=source.pk, plan=plan.pk, coach=coach.pk,
+        sessions=len(sessions), sets=len(items), logs=len(logs))
+    return source, True

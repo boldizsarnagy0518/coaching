@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block content %}
 <a class="back" href="{% url 'athlete' plan.athlete_id %}">← {{ plan.athlete.name }}</a>
-<div class="page-head"><div><h1>{{ plan.title }}</h1><p>{{ plan.athlete.name }} · {{ plan.version }}. verzió</p></div>
+<div class="page-head"><div><h1>{{ plan.title }}</h1><p>{{ plan.athlete.name }} · {{ plan.version }}. verzió{% if plan.block_code %} · Blokk {{ plan.block_code }}{% endif %}</p></div>
 <div class="actions"><a class="button quiet" href="{% url 'plan-reschedule' plan.pk %}">Átütemezés</a><a class="button" href="{% url 'session-create' plan.pk %}">Új edzés</a></div></div>
 
 {% if pending %}<section class="attention-block"><h2>Jóváhagyásra váró módosítások ({{ pending|length }})</h2>

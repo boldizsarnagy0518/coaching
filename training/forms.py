@@ -1,6 +1,7 @@
 from django import forms
 
-from .models import Athlete, PlannedSet, SetLog, TrainingPlan, TrainingSession
+from .models import Athlete, PlannedSet, SetCorrection, SetLog, TrainingPlan, TrainingSession
+from .prescriptions import percentage_load
 
 
 class AthleteForm(forms.ModelForm):
@@ -12,7 +13,7 @@ class AthleteForm(forms.ModelForm):
 class PlanForm(forms.ModelForm):
     class Meta:
         model = TrainingPlan
-        fields = ["title"]
+        fields = ["title", "block_code"]
 
 
 class SessionForm(forms.ModelForm):
@@ -25,7 +26,21 @@ class SessionForm(forms.ModelForm):
 class PlannedSetForm(forms.ModelForm):
     class Meta:
         model = PlannedSet
-        fields = ["exercise", "reps", "weight_kg"]
+        fields = ["exercise", "reps", "weight_kg", "target_rpe", "target_rir", "percent", "reference_kind", "reference_kg"]
+        help_texts = {"weight_kg": "Százalékos előírásnál üresen hagyható. A számított értéket 0,01 kg-ra kerekítjük."}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["weight_kg"].required = False
+
+    def clean(self):
+        data = super().clean()
+        if data.get("weight_kg") is None and "weight_kg" not in self.errors:
+            if data.get("percent") and data.get("reference_kg"):
+                data["weight_kg"] = percentage_load(data["percent"], data["reference_kg"])
+            else:
+                self.add_error("weight_kg", "Adj meg súlyt vagy százalékos előírást.")
+        return data
 
 
 class SetLogForm(forms.ModelForm):
@@ -33,7 +48,17 @@ class SetLogForm(forms.ModelForm):
 
     class Meta:
         model = SetLog
-        fields = ["reps", "weight_kg", "rpe"]
+        fields = ["reps", "weight_kg", "rpe", "notes"]
+        widgets = {"notes": forms.Textarea(attrs={"rows": 2})}
+
+
+class SetCorrectionForm(forms.ModelForm):
+    expected_revision = forms.IntegerField(widget=forms.HiddenInput, min_value=0)
+
+    class Meta:
+        model = SetCorrection
+        fields = ["reps", "weight_kg", "rpe", "notes", "reason"]
+        widgets = {"notes": forms.Textarea(attrs={"rows": 2}), "reason": forms.Textarea(attrs={"rows": 2})}
 
 
 class TransferPreviewForm(forms.Form):

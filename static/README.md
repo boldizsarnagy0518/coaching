@@ -1,10 +1,10 @@
 # Styling and responsive layout
 
-[User interface](../templates/README.md) · Updated: 17 October 2026
+[User interface](../templates/README.md) · Updated 21 December 2026
 
 ## Responsibility
 
-[app.css](app.css) defines the look of every screen: colour tokens for light and dark mode, type, spacing, lists, the set table, forms and status messages.
+[app.css](app.css) defines the look of private journal screens: colour tokens for light and dark mode, type, spacing, lists, the set table, forms and status messages.
 
 ## Current state
 
@@ -37,7 +37,7 @@ Sources used for the direction: [925 Studios on AI design tells](https://www.925
 
 ## Verification
 
-Checked in the browser on the demo database at 375 px (light and dark) and 1280 px: dashboard, plan, session table, memory page, change preview. The session table fits 375 px without horizontal scrolling (measured `scrollWidth` = `clientWidth`). No console errors. The template tests still pass (93/93 in the full suite).
+The session table uses secondary text for targets, wraps long observations and shows actual RPE under the result on small screens. In headless Chrome, the rendered synthetic session with an expanded correction, the correction form and the prescription form fit 375 px and 1280 px without horizontal scrolling. These were local HTML and stylesheet checks. See [verification](../docs/implementation-status.md) for scope. Earlier browser checks also covered the dashboard, plan, memory page and change preview.
 
 ## Next step
 

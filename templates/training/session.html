@@ -13,12 +13,21 @@
 <thead><tr><th scope="col" class="hide-small">#</th><th scope="col">Gyakorlat</th><th scope="col" class="num">Előírás<span class="hide-small"> (kg × ism.)</span></th><th scope="col" class="num">Tényleges</th><th scope="col" class="num hide-small">RPE</th><th scope="col"><span class="hide-small">Állapot</span></th></tr></thead>
 <tbody>{% for item in sets %}<tr>
 <td class="num hide-small">{{ forloop.counter }}</td>
-<td>{{ item.exercise }}</td>
-<td class="num">{{ item.weight_kg|floatformat:"-2" }} × {{ item.reps }}</td>
-{% if item.performance %}<td class="num actual">{{ item.performance.weight_kg|floatformat:"-2" }} × {{ item.performance.reps }}</td>
-<td class="num hide-small">{{ item.performance.rpe|default_if_none:'–' }}</td>
-<td><span class="tag done">Mentve</span></td>
-{% else %}<td class="num muted">–</td><td class="num hide-small muted">–</td>
+<td class="set-label">{{ item.exercise }}{% if item.source_row %}<br><span class="muted">CSV #{{ item.source_row.source_id }} · {{ item.source_row.line }}. sor · {{ item.source_row.session_key }} / {{ item.source_row.set_no }}</span>{% endif %}</td>
+<td class="num">{{ item.weight_kg|floatformat:"-2" }} × {{ item.reps }}<span class="set-targets muted">{% include "training/targets.html" %}</span></td>
+{% if item.performance %}{% with actual=item.performance.effective %}
+<td class="num actual">{{ actual.weight_kg|floatformat:"-2" }} × {{ actual.reps }}{% if actual.rpe %}<span class="compact-effort muted">RPE {{ actual.rpe|floatformat:"-1" }}</span>{% endif %}</td>
+<td class="num hide-small">{{ actual.rpe|default_if_none:'–' }}</td>
+<td><span class="tag done">{% if actual.revision %}Javítva · {{ actual.revision }}{% else %}Mentve{% endif %}</span>
+<a class="button quiet small" href="{% url 'correct-set' item.pk %}">Javítás</a></td>
+{% if actual.notes or actual.revision %}</tr><tr><td colspan="6">
+{% if actual.notes %}<p>{{ actual.notes }}</p>{% endif %}
+{% if actual.revision %}<details><summary>Teljesítési előzmények</summary>
+<p>Eredeti · {% include "training/performance.html" with log=item.performance %}</p>
+{% for entry in item.performance.corrections.all reversed %}
+<p>{{ entry.revision }}. javítás · {% include "training/performance.html" with log=entry %} · {{ entry.reason }}</p>
+{% endfor %}</details>{% endif %}</td>{% endif %}
+{% endwith %}{% else %}<td class="num muted">–</td><td class="num hide-small muted">–</td>
 <td>{% if session.status != 'skipped' %}<a class="button quiet small" href="{% url 'log-set' item.pk %}">Naplózás</a>{% endif %}</td>{% endif %}
 </tr>{% endfor %}</tbody></table></div>
 {% else %}<p class="empty">Még nincs előírt sorozat ebben az edzésben.</p>{% endif %}

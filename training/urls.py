@@ -13,6 +13,7 @@ urlpatterns = [
     path("plans/<int:pk>/sessions/new/", views.session_create, name="session-create"),
     path("sessions/<int:pk>/", views.session_detail, name="session"),
     path("sessions/<int:pk>/sets/new/", views.set_create, name="set-create"),
+    path("sets/<int:pk>/correct/", views.correct_set, name="correct-set"),
     path("sets/<int:pk>/log/", views.log_set, name="log-set"),
 ]
 

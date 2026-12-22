@@ -216,6 +216,7 @@ class PartialAndBatchTests(TestCase):
         self.client.post(self.action, {"proof": self.proof})
         change.refresh_from_db()
         self.assertEqual(change.moved_sets, 2)
+        self.assertEqual(change.moved_set_ids, [s.pk for s in self.sets[1:]])
         self.assertContains(self.client.get(reverse("plan", args=[self.plan.pk])), self.detail)
         for later in (False, True):
             if later:
@@ -232,6 +233,13 @@ class PartialAndBatchTests(TestCase):
             self.assertEqual(self.plan.sessions.count(), 4)
         PlanChange.objects.filter(pk=change.pk).update(moved_sets=None, created_session=None)
         self.assertContains(self.client.get(self.detail), "A sorozatok száma nem ismert")
+
+    def test_prescribed_effort_is_part_of_the_signed_review(self):
+        change = self.partial_proposal()
+        PlannedSet.objects.filter(pk=self.sets[1].pk).update(target_rir=0)
+        with self.assertRaises(plan_changes.ReviewRequired):
+            plan_changes.approve(self.coach, change, proof=self.proof)
+        self.assertContains(self.client.get(self.detail), "RIR 0")
 
     def test_unseen_set_and_changed_prescription_block_approval(self):
         change = self.partial_proposal()

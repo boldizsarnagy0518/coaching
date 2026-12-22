@@ -1,0 +1,9 @@
+block,session,date,set_no,exercise,planned_reps,planned_kg,target_rpe,target_rir,percent,reference,reference_kg,actual_reps,actual_kg,actual_rpe,notes
+SYN-01,W1-A,2026-09-07,1,Squat,5,140,7,,,,,5,140,7.5,Stable depth
+SYN-01,W1-A,2026-09-07,2,Guggolás,5,,7.5,,75,1RM,180,4,135,9,Last rep slow
+SYN-01,W1-A,2026-09-07,3,Paused bench press,4,90,,2,,,,4,90,,
+SYN-01,W1-B,2026-09-09,1,Deadlift,3,,8,,80,TM,210,3,167.5,8,
+SYN-01,W1-B,2026-09-09,2,Bench,1,110,,0,,,,0,110,10,Missed attempt
+SYN-01,W1-B,2026-09-09,3,Bench press,5,85,7,,,,,,,,
+SYN-01,W2-A,2026-09-14,1,Squat,5,142.5,7.5,,,,,,,,
+SYN-01,W2-A,2026-09-14,2,Paused squat,3,120,,2,,,,,,,
