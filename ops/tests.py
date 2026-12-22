@@ -69,6 +69,7 @@ class McpRobustnessTests(TestCase):
             mcp_tools.call_tool_safely("broken", broken, self.coach)
         self.assertIn("reference mcp-", str(caught.exception))
         self.assertNotIn("internal detail", str(caught.exception))
+        self.assertNotIn("internal detail", str(logs.output))
         self.assertTrue(any("outcome=error" in line for line in logs.output))
 
     def test_invalid_input_and_refusals_are_reported(self):
@@ -122,7 +123,7 @@ class BackupTests(TransactionTestCase):
 
     def test_backup_is_verified_and_contains_data(self):
         with tempfile.TemporaryDirectory() as folder:
-            target, removed = create_backup(folder, keep=3)
+            target, removed = create_backup(Path(folder) / "copy #1 %20", keep=3)
             self.assertEqual(removed, [])
             self.assertEqual(integrity_check(target), (True, "ok"))
             with closing(sqlite3.connect(target)) as db:

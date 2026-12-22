@@ -29,7 +29,7 @@ def integrity_check(path):
         return False, "file not found"
     try:
         # sqlite3's context manager only ends the transaction; closing() releases the file (Windows locks it).
-        with closing(sqlite3.connect(f"file:{Path(path).as_posix()}?mode=ro", uri=True)) as db:
+        with closing(sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True)) as db:
             result = db.execute("PRAGMA integrity_check").fetchone()[0]
     except sqlite3.DatabaseError as exc:
         return False, str(exc)
@@ -62,16 +62,13 @@ def create_backup(target_dir=None, keep=DEFAULT_KEEP, now=None, timeout=BACKUP_T
         if time.monotonic() > deadline:
             raise BackupError(f"Backup did not finish within {timeout} seconds (database busy).")
 
-    destination = sqlite3.connect(target)
     try:
-        connection.connection.backup(destination, pages=PAGES_PER_STEP, progress=progress)
+        with closing(sqlite3.connect(target)) as destination:
+            connection.connection.backup(destination, pages=PAGES_PER_STEP, progress=progress)
     except BackupError:
-        destination.close()
         target.unlink(missing_ok=True)
         log_event("backup.failed", reason="timeout")
         raise
-    finally:
-        destination.close()
     ok, detail = integrity_check(target)
     if not ok:
         target.rename(target.with_suffix(".corrupt"))

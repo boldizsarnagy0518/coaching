@@ -1,6 +1,6 @@
 # Operations: logging, health check, backups and stability
 
-[Project overview](../README.md) · Updated: 17 October 2026
+[Project overview](../README.md) · Updated 21 December 2026
 
 ## Responsibility
 
@@ -24,7 +24,7 @@ Everything that keeps the app observable and its data safe while running: reques
 | MCP client setup | [install-mcp-config.ps1](../scripts/install-mcp-config.ps1) adds the `coaching-memory` server to Claude Desktop's config only while the app is closed, with a backup; see the [trial guide](../docs/mcp-trial.md) | Claude Desktop must be quit completely first |
 | Demo login | `create_demo_coach` (debug only) creates an account with a generated password stored in `.local/demo-credentials.txt`, never printed and never reset | — |
 | Error pages | Hungarian 404 and 500 pages; log conflicts (409) render a page with a link back instead of plain text | Custom 403/CSRF page |
-| MCP robustness | Each tool call gets a correlation id (`mcp-…`), fresh DB connection handling, timing, and error isolation: unexpected errors return a generic message with a reference, the traceback goes to the log | Rate limiting per client |
+| MCP robustness | Each tool call gets a correlation id (`mcp-…`), fresh DB connection handling, timing, and error isolation: unexpected errors return a generic message with a reference, the tool log records an outcome and correlation ID without exception text | Rate limiting per client |
 | Security headers | `nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY`, HTTP-only session cookie | Content Security Policy |
 
 ## Usage
@@ -74,14 +74,14 @@ After a restore, start the server and open `/healthz`. `COACHING_DB_PATH` points
 | LAN access only for private IPs, bound to that one address | A phone test must not expose the development server to the internet; on this machine's current Wi-Fi the address is public, so the script refuses | Testing on a phone needs home Wi-Fi or a hotspot |
 | ASCII-only management command output | A cp1252 Windows console crashed on "ő" and rolled back `seed_demo` (found while preparing the browser check) | Command messages are English; the UI stays Hungarian |
 | `closing()` around ad-hoc SQLite connections | sqlite3's context manager does not close the file; on Windows the open handle blocked deleting old backups (found by a test) | All direct SQLite access must close explicitly |
-| Generic MCP error messages with a reference | The AI client must not see internal details or stack traces | Use the reference to find the traceback in the log |
+| Generic MCP error messages with a reference | The AI client must not see internal details or stack traces | Use the reference to locate the event and reproduce with synthetic input |
 | `/healthz` is public | Monitoring must work without a session | It reveals only ok/error |
 
 ## Verification
 
-`uv run python manage.py test ops`: 16 tests for the health check, request ID reuse and replacement, request and event logs (including that query strings, HEAD probes and memory content are not logged at info level), MCP error isolation and refusal outcomes, 404 and 409 pages, verified backups, retention, the command, `--verify` on a broken file, the transaction guard, restore with safety copy, restore refusals (broken, missing, same file, busy database) and the `--yes` requirement. Last local result: all passed (93/93 in the full suite, 96% branch coverage).
+`uv run python manage.py test ops` covers health, log privacy, MCP errors, response codes, backup integrity, retention and restore. Backup verification uses an escaped file URI so paths containing spaces, `#` or literal percent escapes resolve to the intended file. See [current results](../docs/implementation-status.md).
 
-Manual checks on the local database: `PRAGMA journal_mode` returns `wal`, `busy_timeout` is 20000 ms, and `backup_db` wrote and verified a backup.
+Earlier manual checks on the local database, outside the December engineering review, found that `PRAGMA journal_mode` returns `wal`, `busy_timeout` is 20000 ms, and `backup_db` wrote and verified a backup.
 
 **Restore drill (17 October 2026),** on a copy of the local database via `COACHING_DB_PATH`: created a user, took a backup, created a second user, ran `restore_db --yes`. Result: only the first user remained, a `pre-restore` copy was written, and `manage.py check` passed. The drill files were deleted afterwards.
 
