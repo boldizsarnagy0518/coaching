@@ -127,10 +127,6 @@ The demo accepts only edits to the supplied synthetic CSV template. Sheets conne
 
 The journal remains a local prototype. Neither interface has been validated as a production service. Next steps are to observe coaches checking unfamiliar records, test the mobile flow on physical devices and evaluate how different sheet layouts affect reconciliation. No customer adoption or time savings are claimed.
 
-## AI assistance
-
-AI coding agents wrote most of the code, tests and documentation in this repository under my direction. I set the goals and constraints, made the product decisions and review the results.
-
 ## Module index
 
 | Area | Technical guides |
